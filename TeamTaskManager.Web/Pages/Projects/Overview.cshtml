@@ -1,0 +1,144 @@
+@page "/projects/{projectKey}"
+@{
+    ViewData["Title"] = "Project Overview";
+    ViewData["TopbarTitle"] = "Overview";
+}
+
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1 id="projName">Project</h1>
+        <p style="color:var(--color-text-muted);">Overview for this project.</p>
+    </div>
+</div>
+
+<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px;">
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-purple"><i class="bi bi-folder2"></i></div>
+        <div class="stat-card-label">Role</div>
+        <div class="stat-card-value" id="projRole">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-blue"><i class="bi bi-people"></i></div>
+        <div class="stat-card-label">Members</div>
+        <div class="stat-card-value" id="memberCount">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-green"><i class="bi bi-list-task"></i></div>
+        <div class="stat-card-label">Tasks</div>
+        <div class="stat-card-value" id="taskCount">—</div>
+    </div>
+</div>
+
+<div class="card-surface">
+    <div class="card-surface-header">
+        <h3>Recent tasks</h3>
+    </div>
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th>Created</th>
+                </tr>
+            </thead>
+            <tbody id="recentTasksBody">
+                <tr><td colspan="3" style="text-align:center;padding:24px;color:var(--color-text-muted);">Loading…</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card-surface" style="margin-top:16px;">
+    <div class="card-surface-header">
+        <h3>Recent activity</h3>
+    </div>
+    <div id="activityList" style="padding:16px;">
+        <div style="text-align:center;color:var(--color-text-muted);padding:16px;">Loading…</div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+const projectKey = (window.location.pathname.split('/').pop() || '').trim();
+
+function roleLabel(v) { return v === 1 ? 'ADMIN' : v === 2 ? 'MANAGER' : 'MEMBER'; }
+function escHtml(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+document.addEventListener('DOMContentLoaded', loadProject);
+
+async function loadProject() {
+  try {
+    const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+    const p = await res.json();
+
+    document.getElementById('projName').textContent = p.name || 'Project';
+    document.getElementById('projRole').textContent = roleLabel(p.myRole);
+    document.getElementById('taskCount').textContent = p.taskCount ?? '—';
+
+    // Members count
+    const mRes = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (mRes.ok) {
+      const members = await mRes.json();
+      const arr = Array.isArray(members) ? members : (members.$values || []);
+      document.getElementById('memberCount').textContent = arr.length;
+    }
+
+    // Recent tasks (from project response)
+    const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values || []);
+    const recent = tasks.slice(0, 8);
+    const tbody = document.getElementById('recentTasksBody');
+    if (!recent.length) {
+      tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--color-text-muted);">No tasks yet</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = recent.map(t => {
+      const created = t.createdAt ? new Date(t.createdAt).toLocaleDateString() : '—';
+      const status = t.isCompleted ? 'Done' : 'Todo';
+      return `<tr>
+        <td style="font-weight:600;">${escHtml(t.title)}</td>
+        <td>${status}</td>
+        <td style="color:var(--color-text-muted);">${created}</td>
+      </tr>`;
+    }).join('');
+
+    // Activity
+    const aRes = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/activity?take=20`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const aWrap = document.getElementById('activityList');
+    if (aRes.ok) {
+      const data = await aRes.json();
+      const events = Array.isArray(data) ? data : (data.$values || []);
+      if (!events.length) {
+        aWrap.innerHTML = `<div style="text-align:center;color:var(--color-text-muted);padding:16px;">No activity yet</div>`;
+      } else {
+        aWrap.innerHTML = events.map(ev => {
+          const dt = ev.createdAt ? new Date(ev.createdAt).toLocaleString() : '';
+          return `<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--color-border);">
+            <div style="width:8px;height:8px;border-radius:50%;background:var(--color-primary);margin-top:7px;flex-shrink:0;"></div>
+            <div style="min-width:0;">
+              <div style="font-weight:600;color:var(--color-text);">${escHtml(ev.message || '')}</div>
+              <div style="font-size:0.75rem;color:var(--color-text-muted);margin-top:2px;">${escHtml(dt)}</div>
+            </div>
+          </div>`;
+        }).join('');
+      }
+    } else {
+      aWrap.innerHTML = `<div style="text-align:center;color:var(--color-text-muted);padding:16px;">Could not load activity</div>`;
+    }
+  } catch(e) {
+    showToast('Failed to load project', 'error');
+  }
+}
+</script>
+}
+

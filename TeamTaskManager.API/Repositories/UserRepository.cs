@@ -38,6 +38,11 @@ public class UserRepository : IUserRepository
         await _context.SaveChangesAsync(); // Değişiklikleri veritabanına kaydet
         return user;
     }
+
+    public async Task<IEnumerable<User>> GetAllUsersAsync()
+    {
+        return await _context.Users.ToListAsync();
+    }
     
 }
 

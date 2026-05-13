@@ -1,4 +1,4 @@
-using TeamTaskMaager.API.DTOs;
+using TeamTaskManager.API.DTOs;
 using TeamTaskManager.API.Entities;
 
 namespace TeamTaskManager.API.Interfaces;
@@ -19,6 +19,9 @@ public interface ITaskRepository
 
     //Verilen görebi veritabanından  siler
     Task DeleteTaskAsync(TaskItem taskItem);
+    
+    //Kullanıcıya atanmış görevleri getirir
+    Task<IEnumerable<TaskItem>> GetTasksByUserIdAsync(int userId);
 }
  
  //İşçimizin(repository) hangi yeteneklere sahip olması

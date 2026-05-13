@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using TeamTaskMaager.API.DTOs;
+using TeamTaskManager.API.DTOs;
 using TeamTaskManager.API.Data;
 using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
@@ -64,5 +64,13 @@ public class TaskRepository : ITaskRepository
         await _context.SaveChangesAsync();
     }
     
+    public async Task<IEnumerable<TaskItem>> GetTasksByUserIdAsync(int userId)
+    {
+        return await _context.TaskItems
+            .Include(t => t.Project)
+            .Where(t => t.AssignedUserId == userId)
+            .OrderBy(t => t.DueDate)
+            .ToListAsync();
+    }
     
 }

@@ -15,58 +15,57 @@ namespace TeamTaskManager.API.Controllers;
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IUserRepository _userRepository;
 
-   //Dependency Injection:
-   //Garsonumuz, Usta Şefi (AuthService) mutfaktan çağırıyor
-   
-    public AuthController(IAuthService authService)
+    public AuthController(IAuthService authService, IUserRepository userRepository)
     {
         _authService = authService;
+        _userRepository = userRepository;
     }
 
-    //Dışardan gelen POST(veri gönderme) isteklerini karşılar
     [HttpPost("register")] 
     public async Task<IActionResult> Register([FromBody] RegisterRequest request)
     {
         try
         {
-            //Şefe siparişi iletiyoruz
             var result = await _authService.RegisterAsync(request.Username, request.Email, request.Password);
-         //Kayıt başarılıysa, 200 OK yanıtı döner ve sonuç verisini içerir.
             return Ok(result);
         }
         catch (Exception ex)
         {
-        //Kayıt başarısızsa, 400 Bad Request yanıtı döner ve hata mesajını içerir.
             return BadRequest(ex.Message); 
         }
     }
 
-    [HttpPost("login")] //Bu, "api/auth/login" adresine POST isteği yapıldığında bu yöntemin çalışacağını belirtir.
+    [HttpPost("login")] 
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         try
         {
-            //Şefe siparişi iletiyoruz
             var result = await _authService.LoginAsync(request.Email, request.Password);
-            //Giriş başarılıysa, 200 OK yanıtı döner ve sonuç verisini içerir.
-            return Ok(new { Message = result }); //Giriş başarılı mesajını JSON formatında döner.
+            return Ok(new { Message = result }); 
         }
         catch (Exception ex)
         {
-            //Giriş başarısızsa, 400 Bad Request yanıtı döner ve hata mesajını içerir.
             return BadRequest(ex.Message);
         }
     }
     
-// [Authorize] etiketi, bu kapıya bir güvenlik görevlisi diker.
-// Anahtarı (Token) olmayan veya sahte anahtarı olan hiç kimse bu metoda ulaşamaz.
-[Authorize]
-[HttpGet("vip-oda")]
-public IActionResult GetSecretVipRoom()
-{
-    return Ok(new { Message = "VIP Odaya Hoş Geldiniz! Kimlik doğrulamasını başarıyla geçtiniz." });
-}
+    [Authorize]
+    [HttpGet("vip-oda")]
+    public IActionResult GetSecretVipRoom()
+    {
+        return Ok(new { Message = "VIP Odaya Hoş Geldiniz! Kimlik doğrulamasını başarıyla geçtiniz." });
+    }
+
+    [Authorize]
+    [HttpGet("users")]
+    public async Task<IActionResult> GetAllUsers()
+    {
+        var users = await _userRepository.GetAllUsersAsync();
+        var response = users.Select(u => new { u.Id, u.Username, u.Email });
+        return Ok(response);
+    }
 
 }
 

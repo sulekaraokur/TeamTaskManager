@@ -1,4 +1,3 @@
-using TeamTaskMaager.API.DTOs;
 using TeamTaskManager.API.DTOs;
 using TeamTaskManager.API.Entities;
 
@@ -8,6 +7,7 @@ public interface ITaskService
 {
     //Şefin dışarıdan(Garson) alabileceği taleplerin listesi
     Task<IEnumerable<TaskItem>> GetTasksByProjectIdAsync(int projectId,PaginationFilter filter); //Belirli bir projeye ait tüm görevleri liste haline getirme kuralı
+    Task<TaskItem?> GetTaskByIdAsync(int id);
     Task<TaskItem> CreateTaskAsync(CreateTaskRequest request); //Yeni bir görev(TaskItem) ver, bunu sisteme ekleyip sana döndürür.
      //Dışarıdan gelen ID ve yeni bilgilerle görevi günceller
     Task<TaskItem?> UpdateTaskAsync(int id, UpdateTaskRequest request);
@@ -20,7 +20,8 @@ public interface ITaskService
     //Belirli bir göreve, belirli bir kullanıcıyı atar
     Task<TaskItem?> AssignTaskAsync(int taskId,AssignTaskRequest request);
     
-    
+    //Kullanıcıya atanmış görevleri getirir
+    Task<IEnumerable<TaskItem>> GetTasksByUserIdAsync(int userId);
 
 }
 //Task yazım ifadesi işlemin asenkron yani beklemeli yapacağını belirtir

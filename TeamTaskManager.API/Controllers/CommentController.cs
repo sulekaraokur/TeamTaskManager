@@ -2,50 +2,50 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Security.Claims;
 using TeamTaskManager.API.DTOs;
+using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
 
 namespace TeamTaskManager.API.Controllers;
 
-[Microsoft.AspNetCore.Components.Route("api/[controller]")]
+[Route("api/[controller]")]
 [ApiController]
-[Authorize]//Bu sınıftaki işlemleri yapmak için login yapmak zorunludur
+[Authorize]
 public class CommentController : ControllerBase
 {
     private readonly ICommentService _commentService;
+    private readonly ITaskService _taskService;
+    private readonly IPermissionService _permissionService;
 
-    public CommentController(ICommentService commentService)
+    public CommentController(ICommentService commentService, ITaskService taskService, IPermissionService permissionService)
     {
         _commentService = commentService;
+        _taskService = taskService;
+        _permissionService = permissionService;
+    }
+
+    private int GetCurrentUserId()
+    {
+        var claim = User.FindFirst(ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
+        return claim != null ? int.Parse(claim.Value) : 0;
     }
 
     //1.Post: Belirli bir göreve yorum ekle
     //URL örneği : POST /api/Commment/task/1
     [HttpPost("task/{taskId}")]
-    public async Task<IActionResult> AddComment([FromRoute] int taskId,
-    [FromBody] AddCommentRequest request )
+    public async Task<IActionResult> AddComment([FromRoute] int taskId, [FromBody] AddCommentRequest request)
     {
-        //Tokenın içinden, o an giriş uapmış olan kullanıcının idsini (nameIdentifier) çıkarıyoruz
-        var userIdString = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        
-        if(string.IsNullOrEmpty(userIdString) || !int.TryParse(userIdString ,out int userId))
-        {
-            return Unauthorized(new { message = "Kullanıcı kimliği doğrulanamadı. Lütfen tekrar giriş yapın." });
-        }
+        var userId = GetCurrentUserId();
+        if (userId == 0) return Unauthorized();
 
-        //Controller siparişi görevin idsi ve kullanıcının idsi ile birlikte
-        //service e iletiytor(şef)
-        var comment = await _commentService.AddCommentAsync(taskId,userId,request);
-   
-        //Şef görevi bulamazsa
-        if(comment == null)
-        {
-            return NotFound(new { message = "Yorum yapılmak istenen görev bulunamadı." });
-        
-        }
+        var task = await _taskService.GetTaskByIdAsync(taskId);
+        if (task == null) return NotFound();
 
-        //Başarılıysa eklenen yorumu user a gönder
+        // Any member can comment
+        if (!await _permissionService.HasProjectPermissionAsync(userId, task.ProjectId, ProjectRole.MEMBER))
+            return Forbid();
+
+        var comment = await _commentService.AddCommentAsync(taskId, userId, request);
         return Ok(comment);
-    
     }
 
      // 2. GET: Belirli bir görevin yorumlarını listele
@@ -53,9 +53,14 @@ public class CommentController : ControllerBase
     [HttpGet("task/{taskId}")]
     public async Task<IActionResult> GetComments([FromRoute] int taskId)
     {
-        // Şeften o göreve ait tüm yorumları getirmesini istiyoruz
+        var userId = GetCurrentUserId();
+        var task = await _taskService.GetTaskByIdAsync(taskId);
+        if (task == null) return NotFound();
+
+        if (!await _permissionService.HasProjectPermissionAsync(userId, task.ProjectId, ProjectRole.MEMBER))
+            return Forbid();
+
         var comments = await _commentService.GetCommentsByTaskIdAsync(taskId);
-        
         return Ok(comments);
     }
 }

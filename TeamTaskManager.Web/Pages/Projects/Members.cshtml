@@ -1,0 +1,210 @@
+@page "/projects/{projectKey}/members"
+@{
+    ViewData["Title"] = "Project Members";
+    ViewData["TopbarTitle"] = "Members";
+}
+
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1>Members</h1>
+        <p style="color:var(--color-text-muted);">Manage members and roles for this project.</p>
+    </div>
+    <div class="page-header-right">
+        <button class="btn btn-primary" id="inviteBtn" onclick="openModal('inviteModal')">
+            <i class="bi bi-person-plus"></i> Invite
+        </button>
+    </div>
+</div>
+
+<div class="card-surface">
+    <div class="card-surface-header">
+        <h3>Members</h3>
+    </div>
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>User</th>
+                    <th>Role</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="membersBody">
+                <tr><td colspan="3" style="text-align:center;padding:24px;color:var(--color-text-muted);">Loading…</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Invite modal (simple: pick a userId) -->
+<div class="modal-overlay" id="inviteModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span class="modal-title">Invite member</span>
+            <button class="modal-close" onclick="closeModal('inviteModal')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">User</label>
+                <select id="inviteUserId" class="form-control form-select"></select>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select id="inviteRole" class="form-control form-select">
+                    <option value="3">MEMBER</option>
+                    <option value="2">MANAGER</option>
+                    <option value="1">ADMIN</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('inviteModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="invite()">Invite</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+const parts = window.location.pathname.split('/').filter(Boolean);
+const projectKey = parts[1]; // /projects/{key}/members
+
+function escHtml(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function roleLabel(v) { return v === 1 ? 'ADMIN' : v === 2 ? 'MANAGER' : 'MEMBER'; }
+
+let myRole = 3;
+let members = [];
+let users = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+  await loadProjectRole();
+  await loadUsers();
+  await loadMembers();
+  applyInvitePermissions();
+});
+
+async function loadProjectRole() {
+  const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, { headers: { 'Authorization': `Bearer ${token}` }});
+  if (!res.ok) { if (res.status===401) window.location.href='/'; return; }
+  const p = await res.json();
+  myRole = p.myRole ?? 3;
+}
+
+function applyInvitePermissions() {
+  const btn = document.getElementById('inviteBtn');
+  const roleSel = document.getElementById('inviteRole');
+  if (myRole === 1) { // admin
+    btn.style.display = 'inline-flex';
+    roleSel.querySelector('option[value="1"]').disabled = false;
+    roleSel.querySelector('option[value="2"]').disabled = false;
+  } else if (myRole === 2) { // manager: can only invite members
+    btn.style.display = 'inline-flex';
+    roleSel.value = '3';
+    roleSel.querySelector('option[value="1"]').disabled = true;
+    roleSel.querySelector('option[value="2"]').disabled = true;
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+async function loadUsers() {
+  const res = await fetch(`${window.API_BASE_URL}/api/User`, { headers: { 'Authorization': `Bearer ${token}` }});
+  if (!res.ok) return;
+  const data = await res.json();
+  users = Array.isArray(data) ? data : (data.$values || []);
+  const sel = document.getElementById('inviteUserId');
+  sel.innerHTML = users.map(u => `<option value="${u.id}">${escHtml(u.email || u.username)}</option>`).join('');
+}
+
+async function loadMembers() {
+  const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members`, { headers: { 'Authorization': `Bearer ${token}` }});
+  if (!res.ok) { showToast('Failed to load members', 'error'); return; }
+  const data = await res.json();
+  members = Array.isArray(data) ? data : (data.$values || []);
+  renderMembers();
+}
+
+function canChangeRole(targetRole) {
+  if (myRole === 1) return true;
+  if (myRole === 2) return targetRole === 3; // managers can only manage members
+  return false;
+}
+
+function renderMembers() {
+  const tbody = document.getElementById('membersBody');
+  if (!members.length) {
+    tbody.innerHTML = `<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--color-text-muted);">No members</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = members.map(m => {
+    const email = m.user?.email || m.user?.username || ('User #' + m.userId);
+    const role = m.role;
+    const roleOptions = [1,2,3].map(r => {
+      const disabled = !canChangeRole(role) || (myRole===2 && r!==3);
+      return `<option value="${r}" ${r===role ? 'selected':''} ${disabled ? 'disabled':''}>${roleLabel(r)}</option>`;
+    }).join('');
+
+    const actions = (myRole<=2 && canChangeRole(role)) ? `
+      <button class="btn btn-ghost btn-sm btn-icon" title="Remove" onclick="removeMember(${m.userId})">
+        <i class="bi bi-x-circle" style="color:var(--color-danger);"></i>
+      </button>` : '';
+
+    return `<tr>
+      <td style="font-weight:600;">${escHtml(email)}</td>
+      <td>
+        <select class="form-control form-select" style="max-width:180px;" onchange="changeRole(${m.userId}, this.value)">
+          ${roleOptions}
+        </select>
+      </td>
+      <td style="text-align:right;">${actions}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function invite() {
+  const userId = parseInt(document.getElementById('inviteUserId').value);
+  const role = parseInt(document.getElementById('inviteRole').value);
+  try {
+    const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, role })
+    });
+    if (!res.ok) { showToast(await res.text() || 'Invite failed', 'error'); return; }
+    closeModal('inviteModal');
+    showToast('Member invited', 'success');
+    await loadMembers();
+  } catch(e) { showToast('Connection error', 'error'); }
+}
+
+async function changeRole(userId, newRole) {
+  const nr = parseInt(newRole);
+  try {
+    const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members/${userId}/role`, {
+      method: 'PUT',
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ newRole: nr })
+    });
+    if (!res.ok) { showToast(await res.text() || 'Role update failed', 'error'); await loadMembers(); return; }
+    showToast('Role updated', 'success');
+    await loadMembers();
+  } catch(e) { showToast('Connection error', 'error'); }
+}
+
+async function removeMember(userId) {
+  try {
+    const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members/${userId}`, {
+      method: 'DELETE',
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    if (!res.ok) { showToast(await res.text() || 'Remove failed', 'error'); return; }
+    showToast('Member removed', 'info');
+    await loadMembers();
+  } catch(e) { showToast('Connection error', 'error'); }
+}
+</script>
+}
+

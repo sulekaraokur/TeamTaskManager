@@ -1,0 +1,576 @@
+@page "/Projects"
+@{
+    ViewData["Title"] = "Projects";
+    ViewData["TopbarTitle"] = "Projects";
+}
+
+<!-- Page Header -->
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1 data-i18n="projects">Projects</h1>
+        <p data-i18n="projectsSubtitle">Manage your team's workspaces and track progress.</p>
+    </div>
+    <div class="page-header-right">
+        <!-- Removed Search -->
+        <button class="btn btn-primary" onclick="openModal('createProjectModal')">
+            <i class="bi bi-plus-lg"></i> <span data-i18n="newProject">New Project</span>
+        </button>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="stat-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 24px;">
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-purple"><i class="bi bi-folder2"></i></div>
+        <div class="stat-card-label" data-i18n="totalProjects">Total Projects</div>
+        <div class="stat-card-value" id="statTotal">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-green"><i class="bi bi-check2-circle"></i></div>
+        <div class="stat-card-label">Completed Tasks</div>
+        <div class="stat-card-value" id="statCompleted">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-orange"><i class="bi bi-list-task"></i></div>
+        <div class="stat-card-label">Open Tasks</div>
+        <div class="stat-card-value" id="statOpen">—</div>
+    </div>
+</div>
+
+<!-- View Toggle -->
+<div class="toolbar" style="margin-bottom:20px;">
+    <div class="view-switcher">
+        <button class="view-btn active" id="viewGrid" onclick="switchLayout('grid')">
+            <i class="bi bi-grid-3x3-gap"></i> Grid
+        </button>
+        <button class="view-btn" id="viewList" onclick="switchLayout('list')">
+            <i class="bi bi-list-ul"></i> List
+        </button>
+    </div>
+    <div class="filters">
+        <select class="filter-select" id="sortBy" onchange="renderProjects()">
+            <option value="name">Sort: Name</option>
+            <option value="tasks">Sort: Tasks</option>
+            <option value="date">Sort: Date</option>
+        </select>
+    </div>
+</div>
+
+<!-- Project Grid -->
+<div id="projectGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;">
+    <!-- Skeleton loaders -->
+    <div class="card-surface" style="padding:20px;height:180px;">
+        <div class="skeleton" style="height:14px;width:60%;margin-bottom:12px;"></div>
+        <div class="skeleton" style="height:10px;width:90%;margin-bottom:8px;"></div>
+        <div class="skeleton" style="height:10px;width:70%;margin-bottom:20px;"></div>
+        <div class="skeleton" style="height:8px;width:100%;border-radius:99px;"></div>
+    </div>
+    <div class="card-surface" style="padding:20px;height:180px;">
+        <div class="skeleton" style="height:14px;width:50%;margin-bottom:12px;"></div>
+        <div class="skeleton" style="height:10px;width:80%;margin-bottom:8px;"></div>
+        <div class="skeleton" style="height:10px;width:65%;margin-bottom:20px;"></div>
+        <div class="skeleton" style="height:8px;width:100%;border-radius:99px;"></div>
+    </div>
+    <div class="card-surface" style="padding:20px;height:180px;">
+        <div class="skeleton" style="height:14px;width:70%;margin-bottom:12px;"></div>
+        <div class="skeleton" style="height:10px;width:75%;margin-bottom:8px;"></div>
+        <div class="skeleton" style="height:10px;width:55%;margin-bottom:20px;"></div>
+        <div class="skeleton" style="height:8px;width:100%;border-radius:99px;"></div>
+    </div>
+</div>
+
+<!-- Project List (hidden by default) -->
+<div id="projectList" style="display:none;" class="card-surface">
+    <div class="card-surface-header">
+        <h3>All Projects</h3>
+    </div>
+    <div style="overflow-x:auto;">
+        <table class="data-table" id="projectListTable">
+            <thead>
+                <tr>
+                    <th>Project</th>
+                    <th>Tasks</th>
+                    <th>Progress</th>
+                    <th>Created</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="projectListBody">
+                <tr><td colspan="5" style="text-align:center;padding:32px;color:var(--color-text-muted);">Loading...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Empty State -->
+<div id="emptyState" style="display:none;text-align:center;padding:60px 20px;">
+    <i class="bi bi-folder2-open" style="font-size:3rem;color:var(--color-text-subtle);display:block;margin-bottom:16px;"></i>
+    <h3 style="font-weight:700;color:var(--color-text);margin-bottom:8px;">No projects yet</h3>
+    <p style="color:var(--color-text-muted);font-size:0.875rem;margin-bottom:20px;">Create your first project to get started.</p>
+    <button class="btn btn-primary" onclick="openModal('createProjectModal')">
+        <i class="bi bi-plus-lg"></i> Create First Project
+    </button>
+</div>
+
+<!-- CREATE PROJECT MODAL -->
+<div class="modal-overlay" id="createProjectModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span class="modal-title">✨ Create New Project</span>
+            <button class="modal-close" onclick="closeModal('createProjectModal')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">Project Name *</label>
+                <input type="text" id="newProjectName" class="form-control" placeholder="e.g. E-Commerce Redesign">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea id="newProjectDesc" class="form-control" rows="3" placeholder="Describe the project scope..."></textarea>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Project Color</label>
+                <div style="display:flex;gap:8px;" id="colorPicker">
+                    <div class="cp" data-color="#6366f1" style="width:28px;height:28px;border-radius:50%;background:#6366f1;cursor:pointer;border:2px solid var(--color-text);transform:scale(1.2);transition:all .15s;"></div>
+                    <div class="cp" data-color="#3b82f6" style="width:28px;height:28px;border-radius:50%;background:#3b82f6;cursor:pointer;border:2px solid transparent;transition:all .15s;"></div>
+                    <div class="cp" data-color="#10b981" style="width:28px;height:28px;border-radius:50%;background:#10b981;cursor:pointer;border:2px solid transparent;transition:all .15s;"></div>
+                    <div class="cp" data-color="#f59e0b" style="width:28px;height:28px;border-radius:50%;background:#f59e0b;cursor:pointer;border:2px solid transparent;transition:all .15s;"></div>
+                    <div class="cp" data-color="#ef4444" style="width:28px;height:28px;border-radius:50%;background:#ef4444;cursor:pointer;border:2px solid transparent;transition:all .15s;"></div>
+                    <div class="cp" data-color="#ec4899" style="width:28px;height:28px;border-radius:50%;background:#ec4899;cursor:pointer;border:2px solid transparent;transition:all .15s;"></div>
+                </div>
+                <input type="hidden" id="newProjectColor" value="#6366f1">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('createProjectModal')">Cancel</button>
+            <button class="btn btn-primary" id="createProjectBtn" onclick="createProject()">
+                <i class="bi bi-plus-lg"></i> Create Project
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div class="modal-overlay" id="deleteProjectModal">
+    <div class="modal-box" style="max-width:420px;">
+        <div class="modal-header">
+            <span class="modal-title" style="color:var(--color-danger);">⚠️ Delete Project</span>
+            <button class="modal-close" onclick="closeModal('deleteProjectModal')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body">
+            <p style="color:var(--color-text-muted);font-size:0.875rem;">
+                Are you sure you want to delete <strong id="deleteProjectName" style="color:var(--color-text);"></strong>?
+                All tasks inside will also be deleted. This action cannot be undone.
+            </p>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('deleteProjectModal')">Cancel</button>
+            <button class="btn btn-danger" id="confirmDeleteBtn">
+                <i class="bi bi-trash3"></i> Delete Project
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- CREATE TASK MODAL -->
+<div class="modal-overlay" id="createTaskModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span class="modal-title">✨ Create New Task</span>
+            <button class="modal-close" onclick="closeModal('createTaskModal')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">Task Title *</label>
+                <input type="text" id="newTaskTitle" class="form-control" placeholder="Enter task title...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea id="newTaskDesc" class="form-control" rows="3" placeholder="Add a description..."></textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group">
+                    <label class="form-label">Project</label>
+                    <select id="newTaskProject" class="form-control form-select"></select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Priority</label>
+                    <select id="newTaskPriority" class="form-control form-select">
+                        <option value="Low">🟢 Low</option>
+                        <option value="Medium" selected>🟡 Medium</option>
+                        <option value="High">🔴 High</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select id="newTaskStatus" class="form-control form-select">
+                        <option value="todo">📋 Todo</option>
+                        <option value="inprogress">🔵 In Progress</option>
+                        <option value="review">🟡 Review</option>
+                        <option value="done">✅ Done</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" id="newTaskDue" class="form-control">
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('createTaskModal')">Cancel</button>
+            <button class="btn btn-primary" id="createTaskBtn" onclick="createTask()">
+                <i class="bi bi-plus-lg"></i> Create Task
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+let allProjects = [];
+let layout = 'grid';
+let deleteTargetId = null;
+
+const ACCENT_COLORS = ['#6366f1','#3b82f6','#10b981','#f59e0b','#ef4444','#ec4899'];
+
+document.addEventListener('DOMContentLoaded', loadProjects);
+
+async function loadProjects() {
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+        const data = await res.json();
+        allProjects = Array.isArray(data) ? data : (data.$values || []);
+        window.updateSidebarCount?.(allProjects.length);
+        updateStats();
+        renderProjects();
+    } catch(e) {
+        showToast('Failed to load projects', 'error');
+    }
+}
+
+function updateStats() {
+    let totalTasks = 0, completed = 0;
+    allProjects.forEach(p => {
+        const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values || []);
+        totalTasks += tasks.length;
+        completed += tasks.filter(t => t.isCompleted).length;
+    });
+    document.getElementById('statTotal').textContent = allProjects.length;
+    document.getElementById('statCompleted').textContent = completed;
+    document.getElementById('statOpen').textContent = totalTasks - completed;
+}
+
+function filterProjects() {
+    renderProjects();
+}
+
+function switchLayout(l) {
+    layout = l;
+    document.getElementById('viewGrid').classList.toggle('active', l === 'grid');
+    document.getElementById('viewList').classList.toggle('active', l === 'list');
+    document.getElementById('projectGrid').style.display = l === 'grid' ? 'grid' : 'none';
+    document.getElementById('projectList').style.display = l === 'list' ? 'block' : 'none';
+    renderProjects();
+}
+
+function renderProjects() {
+    const search = (document.getElementById('projectSearch')?.value || '').toLowerCase();
+    const sort   = document.getElementById('sortBy').value;
+
+    let filtered = allProjects.filter(p =>
+        (p.name || p.title || '').toLowerCase().includes(search) ||
+        (p.description || '').toLowerCase().includes(search)
+    );
+
+    filtered.sort((a, b) => {
+        if (sort === 'name')  return (a.name||'').localeCompare(b.name||'');
+        if (sort === 'tasks') return getTaskCount(b) - getTaskCount(a);
+        if (sort === 'date')  return new Date(b.createdAt||0) - new Date(a.createdAt||0);
+        return 0;
+    });
+
+    document.getElementById('emptyState').style.display = filtered.length === 0 ? 'block' : 'none';
+
+    if (layout === 'grid') renderGrid(filtered);
+    else renderList(filtered);
+}
+
+function getTaskCount(p) {
+    const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values || []);
+    return tasks.length;
+}
+
+function getCompletedCount(p) {
+    const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values || []);
+    return tasks.filter(t => t.isCompleted).length;
+}
+
+function renderGrid(projects) {
+    const grid = document.getElementById('projectGrid');
+    if (!projects.length) { grid.innerHTML = ''; return; }
+
+    grid.innerHTML = projects.map((p, i) => {
+        const total     = p.taskCount || 0;
+        const done      = p.completedTaskCount || 0;
+        const pct       = total > 0 ? Math.round((done / total) * 100) : 0;
+        const color     = p.color || ACCENT_COLORS[i % ACCENT_COLORS.length];
+        const date      = p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : '—';
+        const initials  = (p.name||'P').substring(0,2).toUpperCase();
+        const isAdmin   = p.myRole === 1;
+        const isManager = p.myRole === 2;
+
+        const key = p.projectKey || `${p.slug}--${(p.publicId||'').toString().substring(0,5)}`;
+        return `
+        <div class="project-card fade-in-up" onclick="window.location.href='/projects/${key}'">
+            <div style="position:absolute;top:0;left:0;right:0;height:3px;background:${color};border-radius:14px 14px 0 0;"></div>
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;margin-top:6px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="width:40px;height:40px;border-radius:10px;background:${color}22;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.85rem;color:${color};">
+                        ${initials}
+                    </div>
+                    <div>
+                        <div style="font-weight:700;font-size:0.95rem;color:var(--color-text);line-height:1.2;">${escHtml(p.name)}</div>
+                        <div style="font-size:0.7rem;color:var(--color-text-muted);">${date}</div>
+                    </div>
+                </div>
+                <div style="display:flex;gap:4px;">
+                    ${(isAdmin || isManager) ? `
+                        <button class="topbar-icon-btn" onclick="event.stopPropagation();window.location.href='/projects/${key}/settings'" style="width:28px;height:28px;font-size:0.8rem;">
+                            <i class="bi bi-gear-fill"></i>
+                        </button>
+                    ` : ''}
+                    ${isAdmin ? `
+                        <button class="topbar-icon-btn" onclick="event.stopPropagation();promptDelete(${p.id},'${escHtml(p.name)}')" style="width:28px;height:28px;font-size:0.8rem;color:var(--color-danger);">
+                            <i class="bi bi-trash3-fill"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            </div>
+
+            <p style="font-size:0.8rem;color:var(--color-text-muted);margin-bottom:16px;line-height:1.5;min-height:36px;">
+                ${escHtml((p.description||'No description.').substring(0,80))}${p.description && p.description.length > 80 ? '…' : ''}
+            </p>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:0.72rem;font-weight:600;color:var(--color-text-muted);">${done}/${total} tasks</span>
+                <span style="font-size:0.72rem;font-weight:700;color:${color};">${pct}%</span>
+            </div>
+            <div class="progress-bar-wrap">
+                <div class="progress-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,${color},${color}bb);"></div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px;">
+                <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <span class="tag tag-purple" style="font-size:0.65rem;">${total} tasks</span>
+                    <span class="tag" style="font-size:0.65rem;background:var(--color-surface-2);color:var(--color-text-muted);">${p.myRole === 1 ? 'ADMIN' : p.myRole === 2 ? 'MANAGER' : 'MEMBER'}</span>
+                </div>
+                <button onclick="event.stopPropagation();openCreateTaskModal(${p.id})"
+                   class="btn btn-secondary btn-sm" style="font-size:0.72rem;padding:4px 10px;">
+                    <i class="bi bi-plus"></i> Task
+                </button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function renderList(projects) {
+    const tbody = document.getElementById('projectListBody');
+    if (!projects.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--color-text-muted);">No projects found</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = projects.map((p, i) => {
+        const total     = p.taskCount || 0;
+        const done      = p.completedTaskCount || 0;
+        const pct   = total > 0 ? Math.round((done / total) * 100) : 0;
+        const color = p.color || ACCENT_COLORS[i % ACCENT_COLORS.length];
+        const date  = p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : '—';
+        const isAdmin = p.myRole === 1;
+        const isManager = p.myRole === 2;
+
+        const key = p.projectKey || `${p.slug}--${(p.publicId||'').toString().substring(0,5)}`;
+        return `<tr onclick="window.location.href='/projects/${key}'" style="cursor:pointer;">
+            <td>
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <div style="width:8px;height:8px;border-radius:50%;background:${color};flex-shrink:0;"></div>
+                    <div>
+                        <div style="font-weight:600;">${escHtml(p.name)}</div>
+                        <div style="font-size:0.72rem;color:var(--color-text-muted);">${escHtml((p.description||'').substring(0,50))}</div>
+                    </div>
+                </div>
+            </td>
+            <td><span style="font-size:0.8rem;">${total} tasks (${p.myRole === 1 ? 'ADMIN' : p.myRole === 2 ? 'MANAGER' : 'MEMBER'})</span></td>
+            <td style="min-width:120px;">
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div class="progress-bar-wrap" style="flex:1;">
+                        <div class="progress-bar-fill" style="width:${pct}%;background:${color};"></div>
+                    </div>
+                    <span style="font-size:0.72rem;font-weight:600;color:${color};min-width:30px;">${pct}%</span>
+                </div>
+            </td>
+            <td style="font-size:0.8rem;color:var(--color-text-muted);">${date}</td>
+            <td>
+                <div style="display:flex;gap:4px;">
+                    <button class="btn btn-ghost btn-sm btn-icon" title="Add Task" onclick="event.stopPropagation();openCreateTaskModal(${p.id})">
+                        <i class="bi bi-plus-circle" style="color:var(--color-primary);"></i>
+                    </button>
+                    ${(isAdmin || isManager) ? `
+                        <button class="btn btn-ghost btn-sm btn-icon" title="Project Settings" onclick="event.stopPropagation();window.location.href='/projects/${key}/settings'">
+                            <i class="bi bi-gear" style="color:var(--color-primary);"></i>
+                        </button>
+                    ` : ''}
+                    ${isAdmin ? `
+                        <button class="btn btn-ghost btn-sm btn-icon" title="Delete Project" onclick="event.stopPropagation();promptDelete(${p.id},'${escHtml(p.name)}')">
+                            <i class="bi bi-trash3" style="color:var(--color-danger);"></i>
+                        </button>
+                    ` : ''}
+                </div>
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+// Color picker
+document.querySelectorAll('.cp').forEach(el => {
+    el.addEventListener('click', () => {
+        document.querySelectorAll('.cp').forEach(e => { e.style.border = '2px solid transparent'; e.style.transform = 'scale(1)'; });
+        el.style.border = '2px solid var(--color-text)';
+        el.style.transform = 'scale(1.2)';
+        document.getElementById('newProjectColor').value = el.dataset.color;
+    });
+});
+
+async function createProject() {
+    const name = document.getElementById('newProjectName').value.trim();
+    if (!name) { showToast('Project name is required', 'error'); return; }
+    const btn = document.getElementById('createProjectBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Creating…';
+
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                name,
+                description: document.getElementById('newProjectDesc').value,
+                color: document.getElementById('newProjectColor').value,
+                createdAt: new Date().toISOString()
+            })
+        });
+        if (res.ok) {
+            closeModal('createProjectModal');
+            document.getElementById('newProjectName').value = '';
+            document.getElementById('newProjectDesc').value = '';
+            showToast('Project created! ✓', 'success');
+            await loadProjects();
+        } else {
+            showToast('Failed to create project', 'error');
+        }
+    } catch(e) { showToast('Connection error', 'error'); }
+
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-plus-lg"></i> Create Project';
+}
+
+function promptDelete(id, name) {
+    deleteTargetId = id;
+    document.getElementById('deleteProjectName').textContent = name;
+    openModal('deleteProjectModal');
+    document.getElementById('confirmDeleteBtn').onclick = deleteProject;
+}
+
+async function deleteProject() {
+    if (!deleteTargetId) return;
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/${deleteTargetId}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            closeModal('deleteProjectModal');
+            showToast('Project deleted', 'info');
+            await loadProjects();
+        } else { showToast('Failed to delete', 'error'); }
+    } catch(e) { showToast('Connection error', 'error'); }
+}
+
+// ── TASK CREATION ──
+function populateTaskProjectDropdown() {
+    const sel = document.getElementById('newTaskProject');
+    if (!sel) return;
+    sel.innerHTML = allProjects.map(p => 
+        `<option value="${p.id}">${escHtml(p.name||p.title)}</option>`
+    ).join('');
+}
+
+window.openCreateTaskModal = function(projectId) {
+    populateTaskProjectDropdown();
+    if (projectId) document.getElementById('newTaskProject').value = projectId;
+    openModal('createTaskModal');
+};
+
+async function createTask() {
+    const title = document.getElementById('newTaskTitle').value.trim();
+    if (!title) { showToast('Please enter a task title', 'error'); return; }
+    
+    const projectId = document.getElementById('newTaskProject').value;
+    if (!projectId) { showToast('Please select a project', 'error'); return; }
+
+    const btn = document.getElementById('createTaskBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="bi bi-arrow-repeat"></i> Creating…';
+
+    const payload = {
+        title,
+        description: document.getElementById('newTaskDesc').value,
+        projectId:   parseInt(projectId),
+        priority:    document.getElementById('newTaskPriority').value,
+        status:      document.getElementById('newTaskStatus').value,
+        dueDate:     document.getElementById('newTaskDue').value || null
+    };
+
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Task`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            closeModal('createTaskModal');
+            document.getElementById('newTaskTitle').value = '';
+            document.getElementById('newTaskDesc').value  = '';
+            showToast('Task created! ✓', 'success');
+            await loadProjects(); // Refresh project list to update task counts
+        } else {
+            const err = await res.text();
+            showToast('Failed to create task: ' + err, 'error');
+        }
+    } catch(e) {
+        showToast('Connection error', 'error');
+    }
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-plus-lg"></i> Create Task';
+}
+
+function escHtml(s) {
+    if (!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Modal helpers using global functions from layout
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+</script>
+}

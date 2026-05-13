@@ -1,0 +1,317 @@
+@page "/MyTasks"
+@{
+    ViewData["Title"] = "My Tasks";
+    ViewData["TopbarTitle"] = "My Tasks";
+}
+
+<!-- Page Header -->
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1>My Tasks</h1>
+        <p>All tasks assigned to you, across every project.</p>
+    </div>
+    <div class="page-header-right">
+        <button class="btn btn-secondary btn-sm" onclick="loadMyTasks()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+    </div>
+</div>
+
+<!-- Quick Stats -->
+<div class="stat-grid" style="margin-bottom:24px;">
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-blue"><i class="bi bi-list-task"></i></div>
+        <div class="stat-card-label">Total Tasks</div>
+        <div class="stat-card-value" id="myStatTotal">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-orange"><i class="bi bi-hourglass-split"></i></div>
+        <div class="stat-card-label">In Progress</div>
+        <div class="stat-card-value" id="myStatProgress">0</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-green"><i class="bi bi-check2-circle"></i></div>
+        <div class="stat-card-label">Completed</div>
+        <div class="stat-card-value" id="myStatDone">0</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-purple"><i class="bi bi-exclamation-triangle"></i></div>
+        <div class="stat-card-label">Overdue</div>
+        <div class="stat-card-value" id="myStatOverdue" style="color:var(--color-danger);">0</div>
+    </div>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar" style="margin-bottom:20px;">
+    <div class="view-switcher">
+        <button class="view-btn active" id="myViewKanban" onclick="switchMyView('kanban')">
+            <i class="bi bi-kanban"></i> Kanban
+        </button>
+        <button class="view-btn" id="myViewList" onclick="switchMyView('list')">
+            <i class="bi bi-list-ul"></i> List
+        </button>
+    </div>
+    <div class="filters">
+        <select class="filter-select" id="myFilterProject" onchange="renderMyTasks()">
+            <option value="">All Projects</option>
+        </select>
+        <select class="filter-select" id="myFilterPriority" onchange="renderMyTasks()">
+            <option value="">All Priorities</option>
+            <option value="High">🔴 High</option>
+            <option value="Medium">🟡 Medium</option>
+            <option value="Low">🟢 Low</option>
+        </select>
+        <select class="filter-select" id="myFilterStatus" onchange="renderMyTasks()">
+            <option value="">All Status</option>
+            <option value="todo">Todo</option>
+            <option value="inprogress">In Progress</option>
+            <option value="review">Review</option>
+            <option value="done">Done</option>
+        </select>
+    </div>
+</div>
+
+<!-- Kanban Board -->
+<div id="myKanbanView">
+    <div class="kanban-board">
+        <div class="kanban-column">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-todo"></span> Todo
+                    <span class="kanban-col-count" id="my-count-todo">0</span>
+                </div>
+            </div>
+            <div class="kanban-cards" id="my-cards-todo"></div>
+        </div>
+        <div class="kanban-column">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-inprogress"></span> In Progress
+                    <span class="kanban-col-count" id="my-count-inprogress">0</span>
+                </div>
+            </div>
+            <div class="kanban-cards" id="my-cards-inprogress"></div>
+        </div>
+        <div class="kanban-column">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-review"></span> Review
+                    <span class="kanban-col-count" id="my-count-review">0</span>
+                </div>
+            </div>
+            <div class="kanban-cards" id="my-cards-review"></div>
+        </div>
+        <div class="kanban-column">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-done"></span> Done
+                    <span class="kanban-col-count" id="my-count-done">0</span>
+                </div>
+            </div>
+            <div class="kanban-cards" id="my-cards-done"></div>
+        </div>
+    </div>
+</div>
+
+<!-- List View -->
+<div id="myListView" style="display:none;" class="card-surface">
+    <div class="card-surface-header">
+        <h3>Task List</h3>
+        <span id="myListCount" style="font-size:0.78rem;color:var(--color-text-muted);"></span>
+    </div>
+    <div style="overflow-x:auto;">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Task</th>
+                    <th>Project</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                    <th>Due Date</th>
+                </tr>
+            </thead>
+            <tbody id="myListBody">
+                <tr><td colspan="5" style="text-align:center;padding:32px;color:var(--color-text-muted);">Loading...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+let myTasks = [];
+let myView = 'kanban';
+
+const STATUS_MAP = { todo:'todo', inprogress:'inprogress', review:'review', done:'done' };
+const STATUS_LABELS = { todo:'Todo', inprogress:'In Progress', review:'Review', done:'Done' };
+const STATUS_COLORS = { todo:'var(--color-text-subtle)', inprogress:'var(--color-info)', review:'var(--color-warning)', done:'var(--color-success)' };
+
+function taskStatus(t) {
+    if (t.status) return t.status.toLowerCase().replace(/\s/g,'');
+    return t.isCompleted ? 'done' : 'todo';
+}
+
+function escHtml(s) {
+    if(!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function priorityClass(p) { return (p||'medium').toLowerCase(); }
+
+document.addEventListener('DOMContentLoaded', loadMyTasks);
+
+async function loadMyTasks() {
+    try {
+        // Fetch projects to map IDs to Names and populate filter
+        const projRes = await fetch(`${window.API_BASE_URL}/api/Project`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!projRes.ok) { if (projRes.status === 401) window.location.href = '/'; return; }
+        const projData = await projRes.json();
+        const projects = Array.isArray(projData) ? projData : (projData.$values || []);
+        
+        const projMap = {};
+        const sel = document.getElementById('myFilterProject');
+        sel.innerHTML = '<option value="">All Projects</option>';
+        projects.forEach(p => {
+            projMap[p.id] = p.name || p.title;
+            sel.innerHTML += `<option value="${p.id}">${escHtml(p.name||p.title)}</option>`;
+        });
+
+        // Fetch My Tasks
+        const taskRes = await fetch(`${window.API_BASE_URL}/api/Task/my-tasks`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!taskRes.ok) throw new Error("Failed to load tasks");
+        const taskData = await taskRes.json();
+        const tasks = Array.isArray(taskData) ? taskData : (taskData.$values || []);
+
+        myTasks = tasks.map(t => ({
+            ...t,
+            projectName: projMap[t.projectId] || 'Unknown Project'
+        }));
+
+        updateMyStats();
+        renderMyTasks();
+    } catch(e) {
+        showToast('Failed to load tasks', 'error');
+    }
+}
+
+function updateMyStats() {
+    const now = new Date();
+    let progress = 0, done = 0, overdue = 0;
+    myTasks.forEach(t => {
+        const s = taskStatus(t);
+        if (s === 'inprogress') progress++;
+        if (s === 'done') done++;
+        if (t.dueDate && new Date(t.dueDate) < now && s !== 'done') overdue++;
+    });
+    document.getElementById('myStatTotal').textContent = myTasks.length;
+    document.getElementById('myStatProgress').textContent = progress;
+    document.getElementById('myStatDone').textContent = done;
+    document.getElementById('myStatOverdue').textContent = overdue;
+}
+
+function getFiltered() {
+    const pid  = document.getElementById('myFilterProject').value;
+    const pri  = document.getElementById('myFilterPriority').value;
+    const sts  = document.getElementById('myFilterStatus').value;
+    return myTasks.filter(t =>
+        (!pid || String(t.projectId) === String(pid)) &&
+        (!pri || (t.priority||'').toLowerCase() === pri.toLowerCase()) &&
+        (!sts || taskStatus(t) === sts)
+    );
+}
+
+function renderMyTasks() {
+    const filtered = getFiltered();
+    if (myView === 'kanban') renderMyKanban(filtered);
+    else renderMyList(filtered);
+}
+
+function renderMyKanban(tasks) {
+    const cols = { todo:[], inprogress:[], review:[], done:[] };
+    tasks.forEach(t => { const s = taskStatus(t); if (cols[s]) cols[s].push(t); else cols.todo.push(t); });
+
+    Object.keys(cols).forEach(k => {
+        const container = document.getElementById(`my-cards-${k}`);
+        const countEl   = document.getElementById(`my-count-${k}`);
+        countEl.textContent = cols[k].length;
+
+        if (!cols[k].length) {
+            container.innerHTML = `<div class="kanban-empty"><i class="bi bi-inbox"></i><span>No tasks</span></div>`;
+            return;
+        }
+
+        const now = new Date();
+        container.innerHTML = cols[k].map(t => {
+            const pClass = priorityClass(t.priority);
+            const dateStr = t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '';
+            const isOverdue = t.dueDate && new Date(t.dueDate) < now && k !== 'done';
+            return `
+            <div class="task-card" onclick="void(0)">
+                <div class="task-priority-bar priority-${pClass}"></div>
+                <div class="task-card-content">
+                    <div class="task-tags">
+                        <span class="tag tag-purple">${escHtml(t.projectName||'—')}</span>
+                    </div>
+                    <div class="task-title">${escHtml(t.title)}</div>
+                    <div class="task-meta">
+                        <span class="priority-badge ${pClass}">${t.priority||'Medium'}</span>
+                        <div class="task-info-row">
+                            ${dateStr ? `<span class="task-due ${isOverdue?'overdue':''}"><i class="bi bi-calendar3"></i> ${dateStr}</span>` : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    });
+}
+
+function renderMyList(tasks) {
+    const tbody = document.getElementById('myListBody');
+    const countEl = document.getElementById('myListCount');
+    countEl.textContent = `${tasks.length} task${tasks.length !== 1 ? 's' : ''}`;
+
+    if (!tasks.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--color-text-muted);">
+            <i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:8px;"></i>No tasks found
+        </td></tr>`;
+        return;
+    }
+
+    const now = new Date();
+    tbody.innerHTML = tasks.map(t => {
+        const s = taskStatus(t);
+        const pClass = priorityClass(t.priority);
+        const dateStr = t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) : '—';
+        const isOverdue = t.dueDate && new Date(t.dueDate) < now && s !== 'done';
+        return `<tr>
+            <td>
+                <div style="font-weight:600;font-size:0.875rem;">${escHtml(t.title)}</div>
+                ${t.description ? `<div style="font-size:0.72rem;color:var(--color-text-muted);margin-top:2px;">${escHtml(t.description).substring(0,60)}…</div>` : ''}
+            </td>
+            <td><span class="tag tag-purple">${escHtml(t.projectName||'—')}</span></td>
+            <td><span style="font-size:0.78rem;font-weight:600;color:${STATUS_COLORS[s]||'inherit'};">${STATUS_LABELS[s]||s}</span></td>
+            <td><span class="priority-badge ${pClass}">${t.priority||'Medium'}</span></td>
+            <td style="font-size:0.8rem;color:${isOverdue ? 'var(--color-danger)' : 'var(--color-text-muted)'};">
+                ${isOverdue ? '<i class="bi bi-exclamation-triangle-fill"></i> ' : ''}${dateStr}
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+function switchMyView(v) {
+    myView = v;
+    document.getElementById('myViewKanban').classList.toggle('active', v === 'kanban');
+    document.getElementById('myViewList').classList.toggle('active', v === 'list');
+    document.getElementById('myKanbanView').style.display = v === 'kanban' ? 'block' : 'none';
+    document.getElementById('myListView').style.display   = v === 'list'   ? 'block' : 'none';
+    renderMyTasks();
+}
+</script>
+}

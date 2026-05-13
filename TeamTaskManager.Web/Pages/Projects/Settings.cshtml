@@ -1,0 +1,382 @@
+@page "/projects/{projectKey}/settings"
+@{
+    ViewData["Title"] = "Project Settings";
+    ViewData["TopbarTitle"] = "Project Settings";
+}
+
+<style>
+.settings-container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+.member-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+    border-bottom: 1px solid var(--color-border);
+    transition: background 0.2s;
+}
+.member-row:last-child {
+    border-bottom: none;
+}
+.member-row:hover {
+    background: var(--color-surface-2);
+}
+.role-select {
+    padding: 6px 12px;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.role-badge {
+    padding: 4px 10px;
+    border-radius: 99px;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.role-admin { background: var(--color-danger-subtle); color: var(--color-danger); }
+.role-manager { background: var(--color-primary-subtle); color: var(--color-primary); }
+.role-member { background: var(--color-surface-3); color: var(--color-text-muted); }
+</style>
+
+<div class="settings-container">
+    <div class="page-header" style="margin-bottom: 32px;">
+        <div class="page-header-left">
+            <button class="btn btn-ghost btn-sm" onclick="window.location.href='/Projects'" style="margin-bottom: 12px;">
+                <i class="bi bi-arrow-left"></i> Back to Projects
+            </button>
+            <h1 id="projectName">Loading...</h1>
+            <p id="projectDesc">Manage team members and their access levels.</p>
+        </div>
+        <div class="page-header-right">
+            <button class="btn btn-primary" id="inviteBtn" onclick="openInviteModal()" style="display:none;">
+                <i class="bi bi-person-plus"></i> Invite Member
+            </button>
+        </div>
+    </div>
+
+    <!-- Member Section -->
+    <div class="card-surface">
+        <div class="card-surface-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Project Members</h3>
+            <span class="tag tag-blue" id="memberCount">0 Members</span>
+        </div>
+        <div id="membersList">
+            <!-- Loading state -->
+            <div style="padding:40px; text-align:center; color:var(--color-text-muted);">
+                <i class="bi bi-arrow-repeat spin" style="font-size:24px; display:block; margin-bottom:8px;"></i>
+                Fetching member list...
+            </div>
+        </div>
+    </div>
+
+    <!-- Danger Zone -->
+    <div class="card-surface" style="margin-top:16px; border:1px solid rgba(239,68,68,0.25);">
+        <div class="card-surface-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <h3 style="color:var(--color-danger);">Danger Zone</h3>
+            <span class="tag" style="background:rgba(239,68,68,0.12);color:#ef4444;border:1px solid rgba(239,68,68,0.25);">ADMIN only</span>
+        </div>
+        <div style="padding:16px;">
+            <div style="display:flex;align-items:flex-start;gap:12px;justify-content:space-between;flex-wrap:wrap;">
+                <div style="max-width:560px;">
+                    <div style="font-weight:700;color:var(--color-text);margin-bottom:4px;">Delete project</div>
+                    <div style="font-size:0.85rem;color:var(--color-text-muted);line-height:1.5;">
+                        This permanently deletes the project and all tasks inside. This action cannot be undone.
+                    </div>
+                </div>
+                <button class="btn btn-danger" id="deleteProjectBtn" onclick="deleteProject()" style="display:none;">
+                    <i class="bi bi-trash3"></i> Delete Project
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- INVITE MODAL -->
+<div class="modal-overlay" id="inviteModal">
+    <div class="modal-box" style="max-width:500px;">
+        <div class="modal-header">
+            <span class="modal-title">Invite to Project</span>
+            <button class="modal-close" onclick="closeModal('inviteModal')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">Search Users</label>
+                <div class="search-bar" style="width:100%; border:1.5px solid var(--color-border); background:var(--color-surface-2);">
+                    <i class="bi bi-search search-icon"></i>
+                    <input type="text" id="userSearch" placeholder="Type username or email..." oninput="searchUsers()">
+                </div>
+                <div id="userSearchResults" style="margin-top:12px; max-height:200px; overflow-y:auto; border-radius:var(--radius-md);">
+                    <!-- Results will appear here -->
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Role</label>
+                <select id="inviteRole" class="form-control">
+                    <option value="3">Member</option>
+                    <option value="2">Manager</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('inviteModal')">Cancel</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const parts = window.location.pathname.split('/').filter(Boolean);
+const projectKey = parts[1]; // /projects/{key}/settings
+const token = localStorage.getItem('token');
+
+if (!projectKey || !token) window.location.href = '/Projects';
+
+let currentProject = null;
+let projectMembers = [];
+let myRole = 3; // Default Member
+let allUsers = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+    await fetchProjectInfo();
+    await fetchMembers();
+});
+
+async function fetchProjectInfo() {
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            currentProject = await res.json();
+            document.getElementById('projectName').textContent = currentProject.name;
+            document.getElementById('projectDesc').textContent = currentProject.description || 'Manage team members and their access levels.';
+            myRole = currentProject.myRole;
+
+            if (myRole === 1 || myRole === 2) {
+                document.getElementById('inviteBtn').style.display = 'block';
+            }
+
+            if (myRole === 1) {
+                document.getElementById('deleteProjectBtn').style.display = 'inline-flex';
+            }
+        }
+    } catch(e) {}
+}
+
+async function deleteProject() {
+    if (myRole !== 1) return;
+    if (!confirm('Delete this project permanently?')) return;
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            showToast('Project deleted', 'info');
+            window.location.href = '/Projects';
+        } else {
+            const err = await res.text();
+            showToast(err || 'Failed to delete project', 'error');
+        }
+    } catch(e) { showToast('Connection error', 'error'); }
+}
+
+async function fetchMembers() {
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            const data = await res.json();
+            projectMembers = data.$values || data;
+            renderMembers();
+        }
+    } catch(e) {
+        showToast('Failed to load members', 'error');
+    }
+}
+
+function renderMembers() {
+    const list = document.getElementById('membersList');
+    document.getElementById('memberCount').textContent = `${projectMembers.length} Members`;
+
+    if (projectMembers.length === 0) {
+        list.innerHTML = `<div style="padding:40px; text-align:center; color:var(--color-text-muted);">No members found.</div>`;
+        return;
+    }
+
+    list.innerHTML = projectMembers.map(m => {
+        const user = m.user;
+        const initials = user.username.substring(0,2).toUpperCase();
+        const roleName = m.role === 1 ? 'ADMIN' : m.role === 2 ? 'MANAGER' : 'MEMBER';
+        const roleClass = m.role === 1 ? 'role-admin' : m.role === 2 ? 'role-manager' : 'role-member';
+        
+        // Can I manage this person?
+        // ADMIN can manage everyone. MANAGER can only manage MEMBERS.
+        const canManage = (myRole === 1 && user.id !== getCurrentUserId()) || (myRole === 2 && m.role === 3);
+
+        return `
+        <div class="member-row">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div style="width:40px; height:40px; border-radius:50%; background:var(--color-primary-subtle); color:var(--color-primary); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:0.85rem;">
+                    ${initials}
+                </div>
+                <div>
+                    <div style="font-weight:700; font-size:0.9rem; color:var(--color-text);">${escHtml(user.username)} ${user.id == getCurrentUserId() ? '<small style="color:var(--color-text-muted)">(You)</small>' : ''}</div>
+                    <div style="font-size:0.75rem; color:var(--color-text-muted);">${escHtml(user.email)}</div>
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px;">
+                ${canManage ? `
+                    <select class="role-select" onchange="updateRole(${user.id}, this.value)">
+                        <option value="3" ${m.role === 3 ? 'selected' : ''}>MEMBER</option>
+                        <option value="2" ${m.role === 2 ? 'selected' : ''}>MANAGER</option>
+                        ${myRole === 1 ? `<option value="1" ${m.role === 1 ? 'selected' : ''}>ADMIN (Transfer)</option>` : ''}
+                    </select>
+                    <button class="btn btn-ghost btn-sm" onclick="removeMember(${user.id})" style="color:var(--color-danger);">
+                        <i class="bi bi-person-x"></i>
+                    </button>
+                ` : `
+                    <span class="role-badge ${roleClass}">${roleName}</span>
+                `}
+            </div>
+        </div>
+        `;
+    }).join('');
+}
+
+function getCurrentUserId() {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"] || payload.sub;
+}
+
+async function updateRole(targetUserId, newRole) {
+    if (newRole == 1 && !confirm("This will transfer ADMIN rights and demote you to MANAGER. Continue?")) {
+        renderMembers(); // Reset dropdown
+        return;
+    }
+
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members/${targetUserId}/role`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ newRole: parseInt(newRole) })
+        });
+        if (res.ok) {
+            showToast('Role updated successfully', 'success');
+            if (newRole == 1) window.location.reload(); // Re-fetch all to update current user status
+            else await fetchMembers();
+        } else {
+            const err = await res.text();
+            showToast('Update failed: ' + err, 'error');
+            renderMembers();
+        }
+    } catch(e) { showToast('Connection error', 'error'); }
+}
+
+async function removeMember(targetUserId) {
+    if (!confirm("Remove this member from the project?")) return;
+
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members/${targetUserId}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            showToast('Member removed', 'info');
+            await fetchMembers();
+        } else {
+            showToast('Failed to remove member', 'error');
+        }
+    } catch(e) { showToast('Connection error', 'error'); }
+}
+
+// User Search for Invite
+async function searchUsers() {
+    const query = document.getElementById('userSearch').value;
+    if (query.length < 2) {
+        document.getElementById('userSearchResults').innerHTML = '';
+        return;
+    }
+
+    // Since we don't have a search endpoint yet, we might need one or list all.
+    // Let's assume there's a GET /api/User/search?q=
+    // For now I'll create a simple search if endpoint exists, or mock it if not.
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/User`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            let users = await res.json();
+            users = users.$values || users;
+            const filtered = users.filter(u => 
+                (u.username.toLowerCase().includes(query.toLowerCase()) || 
+                 u.email.toLowerCase().includes(query.toLowerCase())) &&
+                !projectMembers.some(pm => pm.userId === u.id)
+            );
+
+            const results = document.getElementById('userSearchResults');
+            if (filtered.length === 0) {
+                results.innerHTML = '<div style="padding:10px; font-size:0.8rem; color:var(--color-text-muted);">No users found</div>';
+                return;
+            }
+
+            results.innerHTML = filtered.map(u => `
+                <div onclick="inviteUser(${u.id})" style="padding:10px; border-bottom:1px solid var(--color-border); cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
+                    <div>
+                        <div style="font-weight:600; font-size:0.85rem;">${escHtml(u.username)}</div>
+                        <div style="font-size:0.7rem; color:var(--color-text-muted);">${escHtml(u.email)}</div>
+                    </div>
+                    <i class="bi bi-plus-circle" style="color:var(--color-primary);"></i>
+                </div>
+            `).join('');
+        }
+    } catch(e) {}
+}
+
+async function inviteUser(targetUserId) {
+    const role = document.getElementById('inviteRole').value;
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: targetUserId, role: parseInt(role) })
+        });
+        if (res.ok) {
+            showToast('User invited! ✓', 'success');
+            closeModal('inviteModal');
+            await fetchMembers();
+        } else {
+            showToast('Failed to invite user', 'error');
+        }
+    } catch(e) { showToast('Connection error', 'error'); }
+}
+
+function openInviteModal() {
+    document.getElementById('userSearch').value = '';
+    document.getElementById('userSearchResults').innerHTML = '';
+    
+    // Managers can only invite Members
+    const roleSel = document.getElementById('inviteRole');
+    if (myRole === 2) {
+        roleSel.innerHTML = '<option value="3">Member</option>';
+    } else {
+        roleSel.innerHTML = '<option value="3">Member</option><option value="2">Manager</option>';
+    }
+    
+    openModal('inviteModal');
+}
+
+function escHtml(s) {
+    if (!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+</script>
+}

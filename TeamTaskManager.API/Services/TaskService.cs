@@ -1,7 +1,7 @@
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
-using TeamTaskMaager.API.DTOs;
 using TeamTaskManager.API.DTOs;
+using TeamTaskManager.API.Data;
 using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
 
@@ -16,10 +16,16 @@ public class TaskService : ITaskService
     //Şef, veritabanı işlemlerini kendisi yapmaz
     //Mutfaktaki aşçıyı(repository) yanına çağırır
 
-    public TaskService(ITaskRepository taskRepository, IMapper mapper)
+    private readonly INotificationService _notificationService;
+    
+    private readonly AppDbContext _context;
+
+    public TaskService(ITaskRepository taskRepository, IMapper mapper, INotificationService notificationService, AppDbContext context)
     {
         _taskRepository = taskRepository;
         _mapper = mapper;
+        _notificationService = notificationService;
+        _context = context;
     }
 
     public async Task<IEnumerable<TaskItem>> GetTasksByProjectIdAsync(int projectId, PaginationFilter filter)
@@ -29,6 +35,16 @@ public class TaskService : ITaskService
        return await _taskRepository.GetTaskByProjectIdAsync(projectId, filter);
     
     }
+    public async Task<TaskItem?> GetTaskByIdAsync(int id)
+    {
+        return await _taskRepository.GetTaskByIdAsync(id);
+    }
+
+    public async Task<IEnumerable<TaskItem>> GetTasksByUserIdAsync(int userId)
+    {
+        return await _taskRepository.GetTasksByUserIdAsync(userId);
+    }
+
     public async Task<TaskItem> CreateTaskAsync(CreateTaskRequest request)
     {
       //eski uzun kodlar yerine:
@@ -39,7 +55,20 @@ public class TaskService : ITaskService
      //elle ekleyebiliriz.
         newTask.CreatedAt = DateTime.UtcNow;
 
-        return await _taskRepository.AddTaskAsync(newTask);//Aşçıya(repository) "Bunu fırına ver ve kaydet" de
+        var created = await _taskRepository.AddTaskAsync(newTask);//Aşçıya(repository) "Bunu fırına ver ve kaydet" de
+
+        _context.ActivityEvents.Add(new ActivityEvent
+        {
+            ProjectId = created.ProjectId,
+            TaskItemId = created.Id,
+            ActorUserId = null,
+            Type = "task_created",
+            Message = $"Task created: {created.Title}",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        return created;
        
         
     }
@@ -59,7 +88,10 @@ public class TaskService : ITaskService
         //3.Aşama: Updating or mapping
         existingTask.Title=request.Title;
         existingTask.Description=request.Description;
-        existingTask.IsCompleted=request.IsCompleted;
+        existingTask.Status=request.Status;
+        existingTask.Priority=request.Priority;
+        existingTask.DueDate=request.DueDate;
+        existingTask.AssignedUserId=request.AssignedUserId;
         
         //4.Aşama: Aşçıya(Repository) "Bunu fırına ver ve kaydet " de
         await _taskRepository.UpdateTaskAsync(existingTask);
@@ -68,6 +100,17 @@ public class TaskService : ITaskService
         //veritabanına kalıcı olarak yaz talimatını veriyoruz(SaveChangesAsync)
 
 
+
+        _context.ActivityEvents.Add(new ActivityEvent
+        {
+            ProjectId = existingTask.ProjectId,
+            TaskItemId = existingTask.Id,
+            ActorUserId = null,
+            Type = "task_updated",
+            Message = $"Task updated: {existingTask.Title}",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
 
         //5.Aşama: Son halini garsona(Controller) geri dönder
         return existingTask;
@@ -111,6 +154,28 @@ public class TaskService : ITaskService
 
         //4.Aşcıya(repository) "bunu fırına ver ve kaydet " de
         await _taskRepository.UpdateTaskAsync(existingTask);
+
+        _context.ActivityEvents.Add(new ActivityEvent
+        {
+            ProjectId = existingTask.ProjectId,
+            TaskItemId = existingTask.Id,
+            ActorUserId = null,
+            Type = "task_assigned",
+            Message = $"Task assigned: {existingTask.Title}",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // [Notification Trigger]
+        if (request.UserId > 0)
+        {
+            await _notificationService.CreateNotificationAsync(
+                request.UserId, 
+                "New Task Assigned", 
+                $"You've been assigned to: {existingTask.Title}", 
+                "task"
+            );
+        }
 
         //5.Güncellenmiş taskı controllere(garson) gönder
         return existingTask;

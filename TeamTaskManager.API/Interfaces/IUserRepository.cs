@@ -14,6 +14,8 @@ public interface IUserRepository
     //Yeni bir kullanıcı ekler(Kayıt olurken kullanacağız)
     Task<User> AddUserAsync(User user);
 
+    //Invitation / user picker scenarios
+    Task<IEnumerable<User>> GetAllUsersAsync();
 }
 
 //Task ve Async ekleyerek, 

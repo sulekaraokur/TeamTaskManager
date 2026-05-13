@@ -1,43 +1,95 @@
-﻿@page
+@page
 @model IndexModel
 @{
-    ViewData["Title"] = "Giriş Yap ";
+    ViewData["Title"] = "Sign In";
+    Layout = "_Layout";
 }
 
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-4">
-            <h2 class="text-center">Team Task Manager</h2>
-            <div class="card p-4 shadow">
-                <form id="loginForm">
-                    <div class="mb-3">
-                        <label>Email</label>
-                        <input type="email" id="email" class="form-control" required>
-                    </div>
-                    <div class="mb-3">
-                        <label>Şifre</label>
-                        <input type="password" id="password" class="form-control" required>
-                    </div>
-                    <button type="submit" class="btn btn-primary w-100">Giriş Yap</button>
-                </form>
-                <div class="mt-3 text-center">
-                    <a href="/Register">Hesabın yok mu? Kayıt Ol</a>
+<div class="auth-page">
+    <div class="auth-card">
+        <!-- Logo -->
+        <div class="auth-logo">
+            <div class="logo-icon">⚡</div>
+            <h1>TeamTaskManager</h1>
+            <p>Sign in to your workspace</p>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" autocomplete="on">
+            <div class="form-group">
+                <label class="form-label" for="email">Email address</label>
+                <input type="email" id="email" name="email" class="form-control"
+                       placeholder="you@company.com" autocomplete="username" required>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="password">Password</label>
+                <div style="position:relative;">
+                    <input type="password" id="password" name="password" class="form-control"
+                           placeholder="••••••••" autocomplete="current-password" required style="padding-right:40px;">
+                    <button type="button" id="togglePwd"
+                            style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#64748b;cursor:pointer;font-size:0.9rem;">
+                        <i class="bi bi-eye" id="eyeIcon"></i>
+                    </button>
                 </div>
             </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+                <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;color:#94a3b8;cursor:pointer;">
+                    <input type="checkbox" style="accent-color:#6366f1;"> Remember me
+                </label>
+                <a href="#" style="font-size:0.8rem;color:#818cf8;text-decoration:none;">Forgot password?</a>
+            </div>
+
+            <button type="submit" class="btn btn-primary" id="loginSubmitBtn"
+                    style="width:100%;padding:11px;font-size:0.9rem;justify-content:center;">
+                <i class="bi bi-box-arrow-in-right"></i>
+                Sign In
+            </button>
+        </form>
+
+        <div class="auth-divider" style="margin:20px 0;">or</div>
+
+        <div class="auth-footer">
+            Don't have an account? 
+            <a href="/Register">Create one →</a>
+        </div>
+
+        <!-- Demo credentials hint -->
+        <div style="margin-top:20px;padding:12px;background:rgba(99,102,241,0.1);border-radius:var(--radius-md);border:1px solid rgba(99,102,241,0.2);">
+            <div style="font-size:0.72rem;font-weight:600;color:#818cf8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px;">
+                <i class="bi bi-info-circle"></i> Test Credentials
+            </div>
+            <div style="font-size:0.78rem;color:#94a3b8;">Email: <code style="color:#a5b4fc;">admin@test.com</code></div>
+            <div style="font-size:0.78rem;color:#94a3b8;">Password: <code style="color:#a5b4fc;">Test123!</code></div>
         </div>
     </div>
 </div>
 
-
 <script>
+    // Already logged in?
+    if (localStorage.getItem('token')) window.location.href = '/Dashboard';
+
+    // Password toggle
+    document.getElementById('togglePwd').addEventListener('click', () => {
+        const pwd  = document.getElementById('password');
+        const icon = document.getElementById('eyeIcon');
+        const isHidden = pwd.type === 'password';
+        pwd.type = isHidden ? 'text' : 'password';
+        icon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+
+    // Login submit
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
         e.preventDefault();
+        const btn = document.getElementById('loginSubmitBtn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="bi bi-arrow-repeat" style="animation:spin 0.8s linear infinite;"></i> Signing in…';
 
-        const email = document.getElementById('email').value;
+        const email    = document.getElementById('email').value;
         const password = document.getElementById('password').value;
 
         try {
-            const response = await fetch('https://teamtaskmanager-6vtq.onrender.com/api/Auth/login', {
+            const response = await fetch(`${window.API_BASE_URL}/api/Auth/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password })
@@ -45,24 +97,32 @@
 
             if (response.ok) {
                 const data = await response.json();
-                console.log("API Yanıtı:", data);
-
-                // API veriyi "message" içinde gönderdiği için oradan alıyoruz
-                const tokenValue = data.message; 
-
+                const tokenValue = data.message || data.token || data.accessToken;
                 if (tokenValue) {
-                    localStorage.setItem('token', tokenValue); 
-                    alert('Giriş başarılı! Yönlendiriliyorsunuz...');
-                    window.location.href = '/Dashboard';
+                    localStorage.setItem('token', tokenValue);
+                    btn.innerHTML = '<i class="bi bi-check-lg"></i> Success!';
+                    btn.style.background = 'linear-gradient(135deg, #10b981, #059669)';
+                    setTimeout(() => window.location.href = '/Dashboard', 800);
                 } else {
-                    alert('Giriş başarılı ancak token alınamadı (message alanı boş).');
+                    resetBtn(btn);
+                    Swal.fire({ icon: 'warning', title: 'Warning', text: 'Login successful but no token received.' });
                 }
             } else {
-                alert('Giriş başarısız! Bilgilerinizi kontrol edin.');
+                resetBtn(btn);
+                Swal.fire({ icon: 'error', title: 'Failed', text: 'Invalid email or password. Please try again.' });
             }
         } catch (error) {
-            console.error('Hata:', error);
-            alert('Bağlantı hatası oluştu. Lütfen internetinizi veya sunucu adresini kontrol edin.');
+            resetBtn(btn);
+            Swal.fire({ icon: 'error', title: 'Connection Error', text: 'Cannot connect to API. Check your network.' });
         }
     });
+
+    function resetBtn(btn) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> Sign In';
+    }
 </script>
+
+<style>
+@@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+</style>

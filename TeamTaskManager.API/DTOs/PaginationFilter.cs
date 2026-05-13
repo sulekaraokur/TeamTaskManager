@@ -1,4 +1,4 @@
-namespace TeamTaskMaager.API.DTOs;
+namespace TeamTaskManager.API.DTOs;
 
 public class PaginationFilter
 {

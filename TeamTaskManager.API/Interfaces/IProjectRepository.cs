@@ -4,12 +4,22 @@ namespace TeamTaskManager.API.Interfaces;
 
 public interface IProjectRepository
 {
-    //veritabanındaki tüm projeleri liste haline getirme kuralı
-    Task<IEnumerable<Project>> GetAllProjectsAsync();
+    // Tüm projeleri veya sadece kullanıcının üye olduğu projeleri listeleme kuralı
+    Task<IEnumerable<Project>> GetAllProjectsAsync(int? userId = null);
+    
+    // Projeyi veya görevi getirme
+    Task<Project?> GetProjectByIdAsync(int id);
+    
+    // Üye işlemleri
+    Task AddMemberAsync(ProjectMember member);
+    Task<IEnumerable<ProjectMember>> GetProjectMembersAsync(int projectId);
+    Task<ProjectMember?> GetProjectMemberAsync(int projectId, int userId);
+    Task UpdateMemberAsync(ProjectMember member);
+    Task RemoveMemberAsync(ProjectMember member);
 
-    //Veritabanına yeni bir proje ekleme kuralı
+    Task<bool> SlugExistsAsync(string slug);
+    Task<Project?> GetProjectBySlugAsync(string slug);
     Task<Project> AddProjectAsync(Project project);
-
     Task DeleteProjectAsync(int id);
 }
 

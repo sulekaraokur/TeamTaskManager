@@ -1,8 +1,8 @@
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using TeamTaskMaager.API.DTOs;
 using TeamTaskManager.API.DTOs;
+using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
 
 namespace TeamTaskManager.API.Controllers;
@@ -15,11 +15,18 @@ namespace TeamTaskManager.API.Controllers;
 public class TaskController : ControllerBase
 {
     private readonly ITaskService _taskService;
+    private readonly IPermissionService _permissionService;
 
-    //Garson, görev siparişlerini iletmek için TaskService(şef) ile anlaşıyor
-    public TaskController(ITaskService taskService)
+    public TaskController(ITaskService taskService, IPermissionService permissionService)
     {
-        _taskService =  taskService;
+        _taskService = taskService;
+        _permissionService = permissionService;
+    }
+
+    private int GetCurrentUserId()
+    {
+        var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier) ?? User.FindFirst("sub");
+        return claim != null ? int.Parse(claim.Value) : 0;
     }
 
     /// <summary>
@@ -34,12 +41,12 @@ public class TaskController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> CreateTask([FromBody] CreateTaskRequest request)
     {
-        //Garson sipariş fişindeki(DTO) bilgileri alıp şefe(service) veriyor
+        var userId = GetCurrentUserId();
+        if (!await _permissionService.HasProjectPermissionAsync(userId, request.ProjectId, ProjectRole.MEMBER))
+            return Forbid();
+
         var newTask = await _taskService.CreateTaskAsync(request);
-
-        //Şefin hazırladığğı yeni görevi müşteriye(ekrana endpoinst) sunuyor.
         return Ok(newTask);
-
     }
 
     //2.GET: Belirli bir projenin görevlerini listeleme
@@ -48,6 +55,10 @@ public class TaskController : ControllerBase
     [HttpGet("project/{projectId}")]
     public async Task<IActionResult> GetTasksByProjectId([FromRoute] int projectId, [FromQuery] PaginationFilter filter)
     {
+        var userId = GetCurrentUserId();
+        if (!await _permissionService.HasProjectPermissionAsync(userId, projectId, ProjectRole.MEMBER))
+            return Forbid();
+
         var tasks = await _taskService.GetTasksByProjectIdAsync(projectId,filter);
         return Ok(tasks);
     }
@@ -57,21 +68,19 @@ public class TaskController : ControllerBase
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateTask([FromRoute] int id, [FromBody] UpdateTaskRequest request)
     {
-        //Garson(controller) siparişi şefe(service) iletiyor
+        var userId = GetCurrentUserId();
+        var task = await _taskService.GetTaskByIdAsync(id);
+        if (task == null) return NotFound();
+
+        var myRole = await _permissionService.GetUserRoleAsync(userId, task.ProjectId);
+        if (myRole == null) return Forbid();
+
+        // MEMBER can only edit their own tasks
+        if (myRole == ProjectRole.MEMBER && task.AssignedUserId != userId)
+            return Forbid("Members can only update tasks assigned to them.");
+
         var updatedTask = await _taskService.UpdateTaskAsync(id,request);
-
-        //Şef eğer ben böyle bir task bulamadım derse null
-        if(updatedTask==null)
-        {
-            //404 bulunamadı hatası dönecek
-            return NotFound(new {message = "Güncellenmek istenen görev bulunamadı!"});
-        }
-
-        //şef tabağı başarıyla güncelleyip geri gönderdiyse, müşteriye 200 OK ile sunulan sunuyoruz.
-
         return Ok(updatedTask); 
-
-
     }
 
     //güncellemek için put komutu kullanılır.{id} ise dinamik bir değişkendir.
@@ -88,36 +97,58 @@ public class TaskController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteTask([FromRoute] int id)
     {
-        //Şefe(service) "Bu ID'li görevi sil" diyoruz ve cevabı 
-        // true/false alıyoruz
+        var userId = GetCurrentUserId();
+        var task = await _taskService.GetTaskByIdAsync(id);
+        if (task == null) return NotFound();
+
+        // Only ADMIN and MANAGER can delete tasks
+        if (!await _permissionService.HasProjectPermissionAsync(userId, task.ProjectId, ProjectRole.MANAGER))
+            return Forbid();
+
         var isDeleted = await _taskService.DeleteTaskAsync(id);
-
-        //Eğer şef(service) false dönerse(görev bulunamadıysa)
-        if(!isDeleted)
-        {
-            return NotFound(new {message = "Silinmek istenen görev bulunamadı."});
-
-        }
-
-      //Görev başarıyla silindiyse 204 No content Döndür
-      return NoContent();  
-        
+        return NoContent();  
     }
     //5.PUT : Bir Göreve Kullanıcı Atama
     //URL örneği : PUT /api/Task/1/assign (1 numaralı göreve kullanıcı atar)
     [HttpPut("{id}/assign")]
     public async Task<IActionResult> AssignTask([FromRoute] int id, [FromBody] AssignTaskRequest request)
     {
+        var userId = GetCurrentUserId();
+        var task = await _taskService.GetTaskByIdAsync(id);
+        if (task == null) return NotFound();
+
+        // Only ADMIN and MANAGER can assign tasks
+        if (!await _permissionService.HasProjectPermissionAsync(userId, task.ProjectId, ProjectRole.MANAGER))
+            return Forbid();
+
         var assignedTask = await _taskService.AssignTaskAsync(id,request);
-
-        if(assignedTask == null)
-        {
-            return NotFound(new {message = "Atama yapılmak istenen görev bulunamadı."});
-        }
-
         return Ok(assignedTask);
     }
     
+    //6. GET: Bana atanan görevleri getir
+    [HttpGet("my-tasks")]
+    public async Task<IActionResult> GetMyTasks()
+    {
+        var userId = GetCurrentUserId();
+        if (userId == 0) return Unauthorized();
+
+        var tasks = await _taskService.GetTasksByUserIdAsync(userId);
+        
+        var response = tasks.Select(t => new TaskItemDto
+        {
+            Id = t.Id,
+            ProjectId = t.ProjectId,
+            Title = t.Title ?? "Untitled Task",
+            Description = t.Description ?? string.Empty,
+            Status = t.Status,
+            Priority = t.Priority,
+            DueDate = t.DueDate,
+            CreatedAt = t.CreatedAt,
+            AssignedUserId = t.AssignedUserId
+        }).ToList();
+
+        return Ok(response);
+    }
 }
 
 //IActionResult 404,204,200 döndürür bu Microsoft.AspNetCore.Mvc kütüph

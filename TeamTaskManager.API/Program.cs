@@ -89,6 +89,9 @@ builder.Services.AddScoped<ITaskService, TaskService>();
 //yorum comment modülü için bağımlılıkların(dependency injection) eklenmes
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 builder.Services.AddScoped<ICommentService, CommentService>();
+builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
+builder.Services.AddScoped<INotificationService, NotificationService>();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
 //comment controller çalışmaya başladığında sistemden ICommentService isteyecek
 //Biz bu kodla sisteme biri senden ICommentService isterse ona
 //arka planda CommentService sınıfını ver

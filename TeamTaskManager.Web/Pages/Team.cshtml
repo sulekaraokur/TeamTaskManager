@@ -1,0 +1,270 @@
+@page "/Team"
+@{
+    ViewData["Title"] = "Team";
+    ViewData["TopbarTitle"] = "Team";
+}
+
+<style>
+.member-card {
+    background: var(--color-surface);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: 24px 20px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: all var(--transition);
+}
+.member-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 4px;
+    background: var(--member-color, var(--color-primary));
+}
+.member-card:hover {
+    border-color: var(--color-primary);
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+}
+.member-avatar {
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; font-weight: 800;
+    margin: 0 auto 12px;
+    position: relative;
+}
+.member-online-dot {
+    position: absolute; bottom: 2px; right: 2px;
+    width: 12px; height: 12px; border-radius: 50%;
+    background: var(--color-success);
+    border: 2px solid var(--color-surface);
+}
+.member-name {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--color-text);
+    margin-bottom: 2px;
+}
+.member-email {
+    font-size: 0.72rem;
+    color: var(--color-text-muted);
+    margin-bottom: 12px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.member-role-badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 0.7rem; font-weight: 600;
+    padding: 3px 10px; border-radius: 99px;
+    background: var(--color-primary-subtle);
+    color: var(--color-primary);
+    margin-bottom: 14px;
+}
+.member-stats-row {
+    display: flex; gap: 8px; justify-content: center;
+}
+.member-stat-box {
+    flex: 1; background: var(--color-surface-2);
+    border-radius: var(--radius-md);
+    padding: 6px 8px;
+}
+.member-stat-num { font-size: 1rem; font-weight: 800; color: var(--color-text); }
+.member-stat-lbl { font-size: 0.62rem; color: var(--color-text-subtle); text-transform: uppercase; letter-spacing: 0.06em; }
+</style>
+
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1>Team</h1>
+        <p>All members contributing to your projects.</p>
+    </div>
+    <div class="page-header-right">
+        <div class="search-bar" style="flex:0 0 200px;">
+            <i class="bi bi-search search-icon"></i>
+            <input type="text" id="memberSearch" placeholder="Search members…" oninput="filterMembers()" autocomplete="off">
+        </div>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:24px;">
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-purple"><i class="bi bi-people"></i></div>
+        <div class="stat-card-label">Total Members</div>
+        <div class="stat-card-value" id="teamTotal">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-blue"><i class="bi bi-folder2"></i></div>
+        <div class="stat-card-label">Active Projects</div>
+        <div class="stat-card-value" id="teamProjects">—</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-green"><i class="bi bi-list-task"></i></div>
+        <div class="stat-card-label">Total Tasks</div>
+        <div class="stat-card-value" id="teamTasks">—</div>
+    </div>
+</div>
+
+<!-- Member Grid -->
+<div id="memberGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;">
+    <!-- Skeletons -->
+    <div class="member-card" style="--member-color:#6366f1;">
+        <div class="skeleton" style="width:64px;height:64px;border-radius:50%;margin:0 auto 12px;"></div>
+        <div class="skeleton" style="height:12px;width:70%;margin:0 auto 6px;"></div>
+        <div class="skeleton" style="height:10px;width:80%;margin:0 auto 12px;"></div>
+        <div class="skeleton" style="height:8px;width:50%;border-radius:99px;margin:0 auto;"></div>
+    </div>
+    <div class="member-card" style="--member-color:#3b82f6;">
+        <div class="skeleton" style="width:64px;height:64px;border-radius:50%;margin:0 auto 12px;"></div>
+        <div class="skeleton" style="height:12px;width:60%;margin:0 auto 6px;"></div>
+        <div class="skeleton" style="height:10px;width:75%;margin:0 auto 12px;"></div>
+        <div class="skeleton" style="height:8px;width:50%;border-radius:99px;margin:0 auto;"></div>
+    </div>
+    <div class="member-card" style="--member-color:#10b981;">
+        <div class="skeleton" style="width:64px;height:64px;border-radius:50%;margin:0 auto 12px;"></div>
+        <div class="skeleton" style="height:12px;width:65%;margin:0 auto 6px;"></div>
+        <div class="skeleton" style="height:10px;width:70%;margin:0 auto 12px;"></div>
+        <div class="skeleton" style="height:8px;width:50%;border-radius:99px;margin:0 auto;"></div>
+    </div>
+</div>
+
+<div id="teamEmptyState" style="display:none;text-align:center;padding:60px 20px;">
+    <i class="bi bi-people" style="font-size:3rem;color:var(--color-text-subtle);display:block;margin-bottom:16px;"></i>
+    <h3 style="font-weight:700;color:var(--color-text);margin-bottom:8px;">No members found</h3>
+    <p style="color:var(--color-text-muted);font-size:0.875rem;">Team members who are assigned tasks will appear here.</p>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+const COLORS = ['#6366f1','#3b82f6','#10b981','#f59e0b','#ef4444','#ec4899','#8b5cf6','#14b8a6'];
+let allMembers = [];
+
+function escHtml(s) {
+    if(!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function initials(email) {
+    return (email||'?').substring(0, 2).toUpperCase();
+}
+
+function username(email) {
+    if (!email) return 'Unknown';
+    const atIdx = email.indexOf('@@');
+    if (atIdx === -1) return email;
+    return email.substring(0, atIdx);
+}
+
+document.addEventListener('DOMContentLoaded', loadTeam);
+
+async function loadTeam() {
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+        const data = await res.json();
+        const projects = Array.isArray(data) ? data : (data.$values || []);
+
+        // Aggregate members from task assignees
+        const memberMap = {};
+        let totalTasks = 0;
+
+        projects.forEach(p => {
+            const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values||[]);
+            totalTasks += tasks.length;
+            tasks.forEach(t => {
+                const assignedUser = t.assignedUser || t.assignee || t.user;
+                if (!assignedUser) return;
+                const uid = assignedUser.id || assignedUser.email;
+                if (!memberMap[uid]) {
+                    memberMap[uid] = {
+                        id: uid,
+                        email: assignedUser.email || '',
+                        name: assignedUser.name || assignedUser.username || username(assignedUser.email||''),
+                        tasks: [],
+                        projects: new Set()
+                    };
+                }
+                memberMap[uid].tasks.push(t);
+                memberMap[uid].projects.add(p.name || p.title);
+            });
+        });
+
+        allMembers = Object.values(memberMap);
+
+        document.getElementById('teamTotal').textContent = allMembers.length || '—';
+        document.getElementById('teamProjects').textContent = projects.length;
+        document.getElementById('teamTasks').textContent = totalTasks;
+
+        renderMembers(allMembers);
+    } catch(e) {
+        showToast('Failed to load team data', 'error');
+    }
+}
+
+function filterMembers() {
+    const q = (document.getElementById('memberSearch').value || '').toLowerCase();
+    const filtered = allMembers.filter(m =>
+        (m.name||'').toLowerCase().includes(q) ||
+        (m.email||'').toLowerCase().includes(q)
+    );
+    renderMembers(filtered);
+}
+
+function renderMembers(members) {
+    const grid = document.getElementById('memberGrid');
+    const empty = document.getElementById('teamEmptyState');
+
+    if (!members.length) {
+        grid.innerHTML = '';
+        empty.style.display = 'block';
+        return;
+    }
+    empty.style.display = 'none';
+
+    grid.innerHTML = members.map((m, i) => {
+        const color   = COLORS[i % COLORS.length];
+        const taskCount  = m.tasks.length;
+        const doneTasks  = m.tasks.filter(t => t.isCompleted).length;
+        const projs   = [...m.projects].slice(0, 3);
+        const nameParts = (m.name || 'User').split(' ');
+        const initials1 = ((nameParts[0]?.[0]||'') + (nameParts[1]?.[0]||'')).toUpperCase() || m.email?.substring(0,2).toUpperCase() || '??';
+
+        return `
+        <div class="member-card fade-in-up" style="--member-color:${color};">
+            <div class="member-avatar" style="background:${color}22;color:${color};">
+                ${initials1}
+                <div class="member-online-dot"></div>
+            </div>
+            <div class="member-name">${escHtml(m.name)}</div>
+            <div class="member-email" title="${escHtml(m.email)}">${escHtml(m.email)}</div>
+            <div class="member-role-badge">
+                <i class="bi bi-person-fill"></i>
+                Member
+            </div>
+            <div class="member-stats-row">
+                <div class="member-stat-box">
+                    <div class="member-stat-num">${taskCount}</div>
+                    <div class="member-stat-lbl">Tasks</div>
+                </div>
+                <div class="member-stat-box">
+                    <div class="member-stat-num">${doneTasks}</div>
+                    <div class="member-stat-lbl">Done</div>
+                </div>
+                <div class="member-stat-box">
+                    <div class="member-stat-num">${m.projects.size}</div>
+                    <div class="member-stat-lbl">Projects</div>
+                </div>
+            </div>
+            ${projs.length ? `
+            <div style="margin-top:12px;display:flex;gap:4px;flex-wrap:wrap;justify-content:center;">
+                ${projs.map(pn => `<span class="tag" style="font-size:0.62rem;background:${color}11;color:${color};border:1px solid ${color}33;">${escHtml(pn)}</span>`).join('')}
+            </div>` : ''}
+        </div>`;
+    }).join('');
+}
+</script>
+}

@@ -1,61 +1,471 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - TeamTaskManager.Web</title>
-    <script type="importmap"></script>
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <meta name="description" content="TeamTaskManager - Ekibinizle projeleri ve görevleri yönetin." />
+    <title>@ViewData["Title"] — TeamTaskManager</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <!-- SweetAlert2 -->
+    <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+
+    <!-- App CSS -->
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/TeamTaskManager.Web.styles.css" asp-append-version="true" />
+
+    <!-- API Base URL -->
+    <script>
+        window.API_BASE_URL = '@Configuration["ApiSettings:BaseUrl"]';
+    </script>
 </head>
 <body>
-    <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container">
-                <a class="navbar-brand" asp-area="" asp-page="/Index">TeamTaskManager.Web</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
-                       <li class="nav-item">
-                         <a class="nav-link text-dark" asp-page="/Dashboard">Dashboard</a>
-                       </li>
-                       <li class="nav-item">
-                         <a class="nav-link text-dark" id="logoutBtn" href="#">Çıkış Yap</a>
-                       </li>
-                    </ul>
+
+@{
+    var currentPage = ViewContext.RouteData.Values["page"]?.ToString() ?? "";
+    bool isAuthPage = currentPage == "/Index" || currentPage == "/Register";
+    bool isOnProjects  = currentPage.StartsWith("/Projects");
+    bool isOnMyTasks   = currentPage == "/MyTasks";
+    bool isOnCalendar  = currentPage == "/Calendar";
+    bool isOnTeam      = currentPage == "/Team";
+    bool isOnSettings  = currentPage == "/Settings";
+}
+
+@if (!isAuthPage)
+{
+<div class="app-shell">
+    <!-- ═══════════════════════════════════
+         SIDEBAR
+    ════════════════════════════════════ -->
+    <aside class="sidebar" id="sidebar">
+        <!-- Logo -->
+        <div class="sidebar-logo">
+            <div class="logo-text-full">
+                <span class="logo-primary">Team</span><span class="logo-secondary">TaskManager</span>
+            </div>
+        </div>
+
+        <!-- Project Switcher (shown inside project context) -->
+        <div class="dropdown" id="projectSwitcher" style="display:none; padding: 0 14px 10px;">
+            <button class="btn btn-secondary" style="width:100%; justify-content:space-between; display:flex; align-items:center; gap:10px;"
+                    onclick="toggleDropdown('projectSwitcher')">
+                <span style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <i class="bi bi-folder2" style="color:var(--color-primary);"></i>
+                    <span id="projectSwitcherLabel" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Project</span>
+                </span>
+                <i class="bi bi-chevron-down" style="color:var(--color-text-muted);"></i>
+            </button>
+            <div class="dropdown-menu" style="width: calc(100% - 28px); margin-left:14px; max-height: 320px; overflow:auto;">
+                <div style="padding:8px 10px; font-size:0.72rem; font-weight:700; color:var(--color-text-muted); text-transform:uppercase; letter-spacing:0.08em;">
+                    Switch project
                 </div>
+                <div id="projectSwitcherList">
+                    <div style="padding:10px;color:var(--color-text-muted);font-size:0.85rem;">Loading…</div>
+                </div>
+                <div class="dropdown-separator"></div>
+                <button class="dropdown-item" onclick="window.location.href='/Projects'">
+                    <i class="bi bi-grid"></i> All projects
+                </button>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="sidebar-nav" id="sidebarNav">
+            <div id="globalNav">
+                <div class="sidebar-section-label" data-i18n="workspace">Workspace</div>
+
+                <a href="/Dashboard" class="@(currentPage == "/Dashboard" ? "active" : "")" id="nav-dashboard">
+                    <i class="bi bi-grid-1x2 nav-icon"></i>
+                    <span data-i18n="dashboard">Dashboard</span>
+                </a>
+
+                <a href="/Projects" class="@(isOnProjects ? "active" : "")" id="nav-projects">
+                    <i class="bi bi-folder2 nav-icon"></i>
+                    <span data-i18n="projects">Projects</span>
+                </a>
+
+                <a href="/MyTasks" class="@(isOnMyTasks ? "active" : "")" id="nav-mytasks">
+                    <i class="bi bi-check2-square nav-icon"></i>
+                    <span data-i18n="myTasks">My Tasks</span>
+                </a>
+
+                <a href="/Calendar" class="@(isOnCalendar ? "active" : "")" id="nav-calendar">
+                    <i class="bi bi-calendar3 nav-icon"></i>
+                    <span data-i18n="calendar">Calendar</span>
+                </a>
+
+                <div class="sidebar-section-label" style="margin-top:8px;" data-i18n="newTeam">Team</div>
+
+                <a href="/Team" class="@(isOnTeam ? "active" : "")" id="nav-team">
+                    <i class="bi bi-people nav-icon"></i>
+                    <span data-i18n="team">Team</span>
+                </a>
+
+                <a href="/Settings" class="@(isOnSettings ? "active" : "")" id="nav-settings">
+                    <i class="bi bi-gear nav-icon"></i>
+                    <span data-i18n="settings">Settings</span>
+                </a>
+            </div>
+
+            <div id="projectNav" style="display:none;">
+                <div class="sidebar-section-label">Project</div>
+                <a href="#" id="nav-proj-overview">
+                    <i class="bi bi-grid-1x2 nav-icon"></i>
+                    <span>Overview</span>
+                </a>
+                <a href="#" id="nav-proj-tasks">
+                    <i class="bi bi-list-task nav-icon"></i>
+                    <span>Tasks</span>
+                </a>
+                <a href="#" id="nav-proj-members">
+                    <i class="bi bi-people nav-icon"></i>
+                    <span>Members</span>
+                </a>
+                <a href="#" id="nav-proj-settings">
+                    <i class="bi bi-gear nav-icon"></i>
+                    <span>Settings</span>
+                </a>
             </div>
         </nav>
-    </header>
-    <div class="container">
-        <main role="main" class="pb-3">
+
+        <!-- User Footer -->
+        <div class="sidebar-footer">
+            <div class="sidebar-user dropdown" id="sidebarUserDropdown">
+                <div class="sidebar-user-content" onclick="toggleDropdown('sidebarUserDropdown')" style="display:flex;align-items:center;gap:12px;width:100%;cursor:pointer;">
+                    <div class="avatar av-1 user-avatar" id="sidebarAvatar">U</div>
+                    <div class="user-info">
+                        <div class="user-name" id="sidebarUserName">Kullanıcı</div>
+                        <div class="user-role" data-i18n="teamMember">Team Member</div>
+                    </div>
+                    <i class="bi bi-three-dots-vertical" style="color:rgba(255,255,255,0.4);font-size:0.9rem;margin-left:auto;"></i>
+                </div>
+                <div class="dropdown-menu sidebar-user-menu">
+                    <button class="dropdown-item" onclick="window.location.href='/Settings'">
+                        <i class="bi bi-gear"></i> <span data-i18n="settings">Settings</span>
+                    </button>
+                    <div class="dropdown-separator"></div>
+                    <button class="dropdown-item danger" id="sidebarLogoutBtn">
+                        <i class="bi bi-box-arrow-right"></i> <span data-i18n="signOut">Sign Out</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ═══════════════════════════════════
+         MAIN CONTENT
+    ════════════════════════════════════ -->
+    <div class="main-content">
+        <!-- Top Bar -->
+        <header class="topbar">
+            <div class="topbar-title" style="display:flex;align-items:center;gap:12px;">
+                <button class="topbar-icon-btn" id="sidebarToggle" onclick="toggleSidebar()" title="Toggle Sidebar">
+                    <i class="bi bi-list"></i>
+                </button>
+                <div class="navbar-brand-mobile" style="font-weight:700;font-size:1.1rem;color:var(--color-primary);margin-right:12px;display:none;">TeamTaskManager</div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                @{
+                    var iconMap = new Dictionary<string, string> {
+                        {"/Dashboard", "bi-grid-1x2"}, {"/Projects", "bi-folder2"},
+                        {"/MyTasks", "bi-check2-square"}, {"/Calendar", "bi-calendar3"},
+                        {"/Team", "bi-people"}, {"/Settings", "bi-gear"}
+                    };
+                    var tbIcon = iconMap.ContainsKey(currentPage) ? iconMap[currentPage] : "bi-grid-1x2";
+                }
+                <i class="bi @tbIcon" style="color:var(--color-primary);"></i>
+                <span>@(ViewData["TopbarTitle"] ?? ViewData["Title"])</span>
+                </div>
+            </div>
+
+            <div id="projectContextBar" style="display:none; flex:1; padding-left: 16px; min-width: 0;">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <div id="projectBreadcrumb" style="font-size:0.8rem;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        Projects / …
+                    </div>
+                    <span id="projectRoleBadge" class="role-badge role-member" style="margin-left:auto;">MEMBER</span>
+                </div>
+            </div>
+
+            <!-- Removed Search Bar -->
+
+            <!-- Actions -->
+            <div class="topbar-actions">
+                <!-- Language Switcher -->
+                <div class="dropdown" id="langDropdown">
+                    <button class="topbar-icon-btn" onclick="toggleDropdown('langDropdown')" title="Language / Dil">
+                        <i class="bi bi-translate"></i>
+                        <span id="currentLangLabel" style="font-size:0.65rem;font-weight:700;margin-left:4px;">EN</span>
+                    </button>
+                    <div class="dropdown-menu">
+                        <button class="dropdown-item" onclick="setLanguage('en')">🇺🇸 English</button>
+                        <button class="dropdown-item" onclick="setLanguage('tr')">🇹🇷 Türkçe</button>
+                    </div>
+                </div>
+
+                <!-- Dark Mode Toggle -->
+                <button class="topbar-icon-btn" id="themeToggle" title="Toggle dark mode" onclick="toggleTheme()">
+                    <i class="bi bi-moon" id="themeIcon"></i>
+                </button>
+
+                <!-- Notifications -->
+                <div class="dropdown" id="notifDropdown">
+                    <button class="topbar-icon-btn" onclick="toggleDropdown('notifDropdown')" title="Notifications">
+                        <i class="bi bi-bell"></i>
+                        <span class="notification-dot" id="notifDot" style="display:none;"></span>
+                    </button>
+                    <div class="dropdown-menu notif-menu">
+                        <div class="notif-header">
+                            <span data-i18n="notifications">Notifications</span>
+                            <button class="btn-text" onclick="clearNotifications()" data-i18n="clearAll">Clear All</button>
+                        </div>
+                        <div id="notifList" class="notif-list">
+                            <div class="notif-empty" data-i18n="noNotifications">No new notifications</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="topbar-divider"></div>
+
+                <!-- User Dropdown -->
+                <div class="dropdown" id="userDropdown">
+                    <div class="topbar-avatar" onclick="toggleDropdown('userDropdown')" id="topbarAvatar" title="Hesap">U</div>
+                    <div class="dropdown-menu">
+                        <div style="padding:8px 10px 8px;border-bottom:1px solid var(--color-border);margin-bottom:4px;">
+                            <div style="font-size:0.8rem;font-weight:600;color:var(--color-text)" id="dropdownUserName">Kullanıcı</div>
+                            <div style="font-size:0.7rem;color:var(--color-text-muted)" id="dropdownUserEmail">—</div>
+                        </div>
+                        <button class="dropdown-item" onclick="window.location.href='/Dashboard'">
+                            <i class="bi bi-grid-1x2"></i> <span data-i18n="dashboard">Dashboard</span>
+                        </button>
+                        <button class="dropdown-item" onclick="window.location.href='/Settings'">
+                            <i class="bi bi-gear"></i> <span data-i18n="settings">Settings</span>
+                        </button>
+                        <button class="dropdown-item" onclick="toggleTheme()">
+                            <i class="bi bi-moon" id="dropdownThemeIcon"></i> Dark Mode
+                        </button>
+                        <div class="dropdown-separator"></div>
+                        <button class="dropdown-item danger" id="logoutDropdownBtn">
+                            <i class="bi bi-box-arrow-right"></i> <span data-i18n="signOut">Sign Out</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Page Body -->
+        <main class="page-content" role="main">
             @RenderBody()
         </main>
     </div>
+</div>
+}
+@if (isAuthPage)
+{
+    @RenderBody()
+}
 
-    <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - TeamTaskManager.Web - <a asp-area="" asp-page="/Privacy">Privacy</a>
-        </div>
-    </footer>
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
+<!-- Scripts -->
+<script src="~/lib/jquery/dist/jquery.min.js"></script>
+<script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="~/js/site.js" asp-append-version="true"></script>
 
-    @await RenderSectionAsync("Scripts", required: false)
+<script>
+    // ── Theme ──
+    function toggleTheme() {
+        const html = document.documentElement;
+        const isDark = html.getAttribute('data-theme') === 'dark';
+        html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        localStorage.setItem('theme', isDark ? 'light' : 'dark');
+        updateThemeIcon(!isDark);
+    }
+
+    function updateThemeIcon(isDark) {
+        const icon = document.getElementById('themeIcon');
+        const dropIcon = document.getElementById('dropdownThemeIcon');
+        if (icon) icon.className = isDark ? 'bi bi-sun' : 'bi bi-moon';
+        if (dropIcon) dropIcon.className = isDark ? 'bi bi-sun' : 'bi bi-moon';
+    }
+
+    // Apply saved theme
+    const savedTheme = localStorage.getItem('theme') || 'light';
+    document.documentElement.setAttribute('data-theme', savedTheme);
+    updateThemeIcon(savedTheme === 'dark');
+
+    // ── Dropdown ──
+    function toggleDropdown(id) {
+        const el = document.getElementById(id);
+        el.classList.toggle('open');
+    }
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('.dropdown.open').forEach(d => {
+            if (!d.contains(e.target)) d.classList.remove('open');
+        });
+    });
+
+    // ── Logout ──
+    ['logoutDropdownBtn', 'sidebarLogoutBtn'].forEach(id => {
+        document.getElementById(id)?.addEventListener('click', () => {
+            localStorage.removeItem('token');
+            window.location.href = '/';
+        });
+    });
+
+    // ── Load user info from token ──
+    function loadUserInfo() {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+        try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            const email = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress']
+                       || payload['email']
+                       || payload['sub']
+                       || 'Kullanıcı';
+            const name = email.split('@@')[0];
+            const initials = name.substring(0, 2).toUpperCase();
+
+            ['sidebarUserName', 'dropdownUserName'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = name;
+            });
+            ['sidebarAvatar', 'topbarAvatar'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = initials;
+            });
+            const emailEl = document.getElementById('dropdownUserEmail');
+            if (emailEl) emailEl.textContent = email;
+        } catch(e) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', loadUserInfo);
+
+    function roleLabel(v) { return v === 1 ? 'ADMIN' : v === 2 ? 'MANAGER' : 'MEMBER'; }
+    function roleClass(v) { return v === 1 ? 'role-admin' : v === 2 ? 'role-manager' : 'role-member'; }
+    function escHtml(s) { if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+    async function initProjectShell() {
+        const token = localStorage.getItem('token');
+        if (!token) return;
+
+        const path = (window.location.pathname || '').toLowerCase();
+        const isInProject = path.startsWith('/projects/') && !path.startsWith('/projects/settings');
+        if (!isInProject) return;
+
+        // Extract projectKey: /projects/{key}/...
+        const parts = window.location.pathname.split('/').filter(Boolean);
+        const projectKey = parts.length >= 2 ? parts[1] : null;
+        if (!projectKey || projectKey === 'undefined' || projectKey.includes('undefined')) return;
+
+        // Load project list for switcher
+        try {
+            const listRes = await fetch(`${window.API_BASE_URL}/api/Project`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (listRes.ok) {
+                const data = await listRes.json();
+                const projects = Array.isArray(data) ? data : (data.$values || []);
+                const listEl = document.getElementById('projectSwitcherList');
+                listEl.innerHTML = projects.map(p => {
+                    const key = p.projectKey;
+                    const name = escHtml(p.name || p.title || 'Project');
+                    return `<button class="dropdown-item" onclick="window.location.href='/projects/${key}'">
+                        <i class="bi bi-folder2"></i> <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px;display:inline-block;vertical-align:bottom;">${name}</span>
+                    </button>`;
+                }).join('');
+            }
+        } catch(e) {}
+
+        // Resolve current project
+        try {
+            const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (!res.ok) return;
+            const p = await res.json();
+
+            document.getElementById('projectSwitcher').style.display = 'block';
+            document.getElementById('globalNav').style.display = 'none';
+            document.getElementById('projectNav').style.display = 'block';
+
+            const key = p.projectKey || projectKey;
+            const pid = p.id;
+            document.getElementById('projectSwitcherLabel').textContent = p.name || 'Project';
+
+            // Project nav links
+            document.getElementById('nav-proj-overview').href  = `/projects/${key}`;
+            document.getElementById('nav-proj-members').href   = `/projects/${key}/members`;
+            document.getElementById('nav-proj-settings').href  = `/projects/${key}/settings`;
+            document.getElementById('nav-proj-tasks').href     = pid ? `/Dashboard?project=${pid}` : '/Dashboard';
+
+            // Active state
+            const active = (href) => path === href.toLowerCase();
+            document.getElementById('nav-proj-overview').classList.toggle('active', active(`/projects/${key}`));
+            document.getElementById('nav-proj-members').classList.toggle('active', active(`/projects/${key}/members`));
+            document.getElementById('nav-proj-settings').classList.toggle('active', active(`/projects/${key}/settings`));
+
+            // Context bar (breadcrumb + role)
+            const section = path.endsWith('/members') ? 'Members'
+                          : path.endsWith('/settings') ? 'Settings'
+                          : 'Overview';
+            document.getElementById('projectContextBar').style.display = 'block';
+            document.getElementById('projectBreadcrumb').textContent = `Projects / ${p.name || 'Project'} / ${section}`;
+
+            const rb = document.getElementById('projectRoleBadge');
+            rb.textContent = roleLabel(p.myRole);
+            rb.className = `role-badge ${roleClass(p.myRole)}`;
+        } catch(e) {}
+    }
+
+    document.addEventListener('DOMContentLoaded', initProjectShell);
+
+    // ── Toast helper ──
+    window.showToast = function(message, type = 'info') {
+        const container = document.getElementById('toastContainer');
+        if (!container) return;
+        const toast = document.createElement('div');
+        toast.className = `toast toast-${type}`;
+        const icons = { success: 'bi-check-circle-fill', error: 'bi-x-circle-fill', info: 'bi-info-circle-fill' };
+        toast.innerHTML = `<i class="bi ${icons[type] || icons.info}" style="color:var(--color-${type === 'success' ? 'success' : type === 'error' ? 'danger' : 'primary'});font-size:1rem;"></i><span>${message}</span>`;
+        container.appendChild(toast);
+        setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 3500);
+    };
+
+    // ── Update sidebar badge ──
+    window.updateSidebarCount = function(count) {
+        const el = document.getElementById('sidebarProjectCount');
+        if (el) el.textContent = count;
+    };
+
+    // ── Global Modal Helpers ──
+    window.openModal = function(id) {
+        document.getElementById(id)?.classList.add('open');
+    };
+    window.closeModal = function(id) {
+        document.getElementById(id)?.classList.remove('open');
+    };
+
+    // ── Sidebar Toggle ──
+    function toggleSidebar() {
+        const isCollapsed = document.body.classList.toggle('sidebar-collapsed');
+        localStorage.setItem('sidebarCollapsed', isCollapsed);
+    }
+    // Apply saved sidebar state
+    if (localStorage.getItem('sidebarCollapsed') === 'true') {
+        document.body.classList.add('sidebar-collapsed');
+    }
+</script>
+
+@await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
-
-
-@* çıkış yap dendiğinde token siliniyor. *@
-<script>
-    document.getElementById('logoutBtn')?.addEventListener('click', () => {
-        localStorage.removeItem('token');
-        window.location.href = '/';
-    });
-</script>

@@ -1,4 +1,5 @@
 using TeamTaskManager.API.DTOs;
+using TeamTaskManager.API.Data;
 using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
 
@@ -9,10 +10,15 @@ public class CommentService : ICommentService
     private readonly ICommentRepository _commentRepository;
     private readonly ITaskRepository _taskRepository; //Görevin var olup olmadığını kontrol edecek
 
-    public CommentService(ICommentRepository commentRepository, ITaskRepository taskRepository)
+    private readonly INotificationService _notificationService;
+    private readonly AppDbContext _context;
+
+    public CommentService(ICommentRepository commentRepository, ITaskRepository taskRepository, INotificationService notificationService, AppDbContext context)
     {
         _commentRepository = commentRepository;
         _taskRepository = taskRepository;
+        _notificationService = notificationService;
+        _context = context;
     }
 
     public async Task<Comment?> AddCommentAsync(int taskId, int userId ,AddCommentRequest request)
@@ -36,6 +42,28 @@ public class CommentService : ICommentService
 
         //3.Aşçıya(repository) bunu kaydet de
         await _commentRepository.AddCommentAsync(newComment);
+
+        _context.ActivityEvents.Add(new ActivityEvent
+        {
+            ProjectId = taskExists.ProjectId,
+            TaskItemId = taskId,
+            ActorUserId = userId,
+            Type = "comment_added",
+            Message = $"Comment added on: {taskExists.Title}",
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        // [Notification Trigger]
+        if (taskExists.AssignedUserId.HasValue && taskExists.AssignedUserId.Value != userId)
+        {
+            await _notificationService.CreateNotificationAsync(
+                taskExists.AssignedUserId.Value,
+                "New Comment",
+                $"New comment on your task: {taskExists.Title}",
+                "alert"
+            );
+        }
 
         //4.Hazırlanan tabağı garsona(controller) gönder
         return newComment;

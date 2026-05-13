@@ -1,0 +1,396 @@
+@page "/Calendar"
+@{
+    ViewData["Title"] = "Calendar";
+    ViewData["TopbarTitle"] = "Calendar";
+}
+
+<style>
+/* ── Calendar Styles ── */
+.cal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.cal-nav {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cal-nav-btn {
+    width: 36px; height: 36px;
+    border-radius: var(--radius-md);
+    border: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text-muted);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all var(--transition);
+    font-size: 0.9rem;
+}
+.cal-nav-btn:hover { background: var(--color-surface-2); color: var(--color-text); }
+
+.cal-month-label {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--color-text);
+    min-width: 160px;
+    text-align: center;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 1px;
+    background: var(--color-border);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.cal-day-header {
+    background: var(--color-surface-2);
+    padding: 10px 8px;
+    text-align: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--color-text-muted);
+}
+
+.cal-cell {
+    background: var(--color-surface);
+    min-height: 110px;
+    padding: 8px;
+    position: relative;
+    transition: background var(--transition);
+}
+
+.cal-cell:hover { background: rgba(99,102,241,0.03); }
+
+.cal-cell.other-month { background: var(--color-surface-2); opacity: 0.6; }
+
+.cal-cell.today { background: rgba(99,102,241,0.04); }
+.cal-cell.today .cal-date { 
+    background: var(--color-primary); 
+    color: white;
+}
+
+.cal-date {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: 4px;
+}
+
+.cal-event {
+    font-size: 0.65rem;
+    font-weight: 600;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-bottom: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity .15s;
+}
+.cal-event:hover { opacity: 0.8; }
+
+.cal-more {
+    font-size: 0.65rem;
+    color: var(--color-text-subtle);
+    padding: 1px 4px;
+    cursor: pointer;
+}
+.cal-more:hover { color: var(--color-primary); }
+
+/* Sidebar legend */
+.cal-legend { display: flex; gap: 12px; flex-wrap: wrap; }
+.cal-legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.75rem; color: var(--color-text-muted); }
+.cal-legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+</style>
+
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1>Calendar</h1>
+        <p>Task deadlines and project milestones in one view.</p>
+    </div>
+    <div class="page-header-right">
+        <button class="btn btn-secondary btn-sm" id="todayBtn" onclick="goToday()">Today</button>
+    </div>
+</div>
+
+<!-- Calendar Layout -->
+<div style="display:grid;grid-template-columns:1fr 240px;gap:20px;align-items:start;">
+
+    <!-- Main Calendar -->
+    <div class="card-surface" style="padding:20px;">
+        <div class="cal-header">
+            <div class="cal-nav">
+                <button class="cal-nav-btn" onclick="prevMonth()"><i class="bi bi-chevron-left"></i></button>
+                <div class="cal-month-label" id="calMonthLabel">—</div>
+                <button class="cal-nav-btn" onclick="nextMonth()"><i class="bi bi-chevron-right"></i></button>
+            </div>
+            <div class="cal-legend" id="calLegend"></div>
+        </div>
+        <div class="cal-grid" id="calGrid">
+            <div class="cal-day-header">Sun</div>
+            <div class="cal-day-header">Mon</div>
+            <div class="cal-day-header">Tue</div>
+            <div class="cal-day-header">Wed</div>
+            <div class="cal-day-header">Thu</div>
+            <div class="cal-day-header">Fri</div>
+            <div class="cal-day-header">Sat</div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+        <!-- Upcoming Events -->
+        <div class="card-surface">
+            <div class="card-surface-header">
+                <h3>Upcoming Deadlines</h3>
+            </div>
+            <div id="upcomingList" style="padding:12px;">
+                <div style="text-align:center;padding:16px;color:var(--color-text-muted);font-size:0.8rem;">
+                    <i class="bi bi-arrow-repeat"></i> Loading…
+                </div>
+            </div>
+        </div>
+
+        <!-- Selected Day -->
+        <div class="card-surface" id="selectedDayCard" style="display:none;">
+            <div class="card-surface-header">
+                <h3 id="selectedDayLabel">—</h3>
+            </div>
+            <div id="selectedDayTasks" style="padding:12px;"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) window.location.href = '/';
+
+const PROJECT_COLORS = ['#6366f1','#3b82f6','#10b981','#f59e0b','#ef4444','#ec4899'];
+let allTasksForCal = [];
+let projectColorMap = {};
+let currentYear, currentMonth;
+
+function taskStatus(t) {
+    if (t.status) return t.status.toLowerCase().replace(/\s/g,'');
+    return t.isCompleted ? 'done' : 'todo';
+}
+
+function dueDate(t) {
+    return t.dueDate ? new Date(t.dueDate) : null;
+}
+
+function escHtml(s) {
+    if(!s) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const now = new Date();
+    currentYear  = now.getFullYear();
+    currentMonth = now.getMonth();
+
+    await loadCalendarData();
+    renderCalendar();
+    renderUpcoming();
+});
+
+async function loadCalendarData() {
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+        const data = await res.json();
+        const projects = Array.isArray(data) ? data : (data.$values || []);
+
+        allTasksForCal = [];
+        projects.forEach((p, i) => {
+            const color = p.color || PROJECT_COLORS[i % PROJECT_COLORS.length];
+            projectColorMap[p.id] = { color, name: p.name || p.title };
+            const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values || []);
+            tasks.forEach(t => {
+                allTasksForCal.push({ ...t, projectId: p.id, projectName: p.name || p.title, projectColor: color });
+            });
+        });
+
+        // Build legend
+        const legend = document.getElementById('calLegend');
+        legend.innerHTML = projects.slice(0, 5).map((p, i) => {
+            const color = p.color || PROJECT_COLORS[i % PROJECT_COLORS.length];
+            return `<div class="cal-legend-item">
+                <div class="cal-legend-dot" style="background:${color};"></div>
+                <span>${escHtml(p.name||p.title)}</span>
+            </div>`;
+        }).join('');
+    } catch(e) {
+        showToast('Failed to load calendar data', 'error');
+    }
+}
+
+function renderCalendar() {
+    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    document.getElementById('calMonthLabel').textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+    const grid = document.getElementById('calGrid');
+    // Clear previous cells (keep day headers)
+    const headers = Array.from(grid.querySelectorAll('.cal-day-header'));
+    grid.innerHTML = '';
+    headers.forEach(h => grid.appendChild(h));
+
+    const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+    const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+    const daysInPrev  = new Date(currentYear, currentMonth, 0).getDate();
+    const now = new Date();
+
+    // Previous month fill
+    for (let i = firstDay - 1; i >= 0; i--) {
+        grid.appendChild(makeCell(daysInPrev - i, currentMonth - 1, currentYear, true));
+    }
+
+    // Current month
+    for (let d = 1; d <= daysInMonth; d++) {
+        const isToday = d === now.getDate() && currentMonth === now.getMonth() && currentYear === now.getFullYear();
+        grid.appendChild(makeCell(d, currentMonth, currentYear, false, isToday));
+    }
+
+    // Trailing days
+    const total = firstDay + daysInMonth;
+    const trailing = total % 7 === 0 ? 0 : 7 - (total % 7);
+    for (let d = 1; d <= trailing; d++) {
+        grid.appendChild(makeCell(d, currentMonth + 1, currentYear, true));
+    }
+}
+
+function makeCell(day, month, year, otherMonth, isToday = false) {
+    const cell = document.createElement('div');
+    cell.className = `cal-cell${otherMonth ? ' other-month' : ''}${isToday ? ' today' : ''}`;
+
+    const dateNum = document.createElement('div');
+    dateNum.className = 'cal-date';
+    dateNum.textContent = day;
+    cell.appendChild(dateNum);
+
+    if (!otherMonth) {
+        const cellDate = new Date(year, month, day);
+        const tasks = allTasksForCal.filter(t => {
+            if (!t.dueDate) return false;
+            const d = new Date(t.dueDate);
+            return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day;
+        });
+
+        const max = 3;
+        tasks.slice(0, max).forEach(t => {
+            const ev = document.createElement('div');
+            ev.className = 'cal-event';
+            ev.style.background = (t.projectColor || '#6366f1') + '22';
+            ev.style.color = t.projectColor || '#6366f1';
+            ev.title = t.title;
+            ev.textContent = t.title;
+            ev.onclick = () => showDayTasks(cellDate, tasks);
+            cell.appendChild(ev);
+        });
+
+        if (tasks.length > max) {
+            const more = document.createElement('div');
+            more.className = 'cal-more';
+            more.textContent = `+${tasks.length - max} more`;
+            more.onclick = () => showDayTasks(cellDate, tasks);
+            cell.appendChild(more);
+        }
+
+        if (tasks.length > 0) {
+            cell.addEventListener('click', (e) => {
+                if (e.target === cell || e.target === dateNum) showDayTasks(cellDate, tasks);
+            });
+        }
+    }
+
+    return cell;
+}
+
+function showDayTasks(date, tasks) {
+    const card = document.getElementById('selectedDayCard');
+    const label = document.getElementById('selectedDayLabel');
+    const container = document.getElementById('selectedDayTasks');
+
+    label.textContent = date.toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
+    card.style.display = 'block';
+
+    container.innerHTML = tasks.map(t => {
+        const isDone = taskStatus(t) === 'done';
+        return `<div style="padding:8px 10px;border-radius:var(--radius-md);background:var(--color-surface-2);border:1px solid var(--color-border);margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                <div style="width:8px;height:8px;border-radius:50%;background:${t.projectColor||'#6366f1'};flex-shrink:0;"></div>
+                <span style="font-size:0.78rem;font-weight:600;color:var(--color-text);${isDone ? 'text-decoration:line-through;opacity:0.6;' : ''}">${escHtml(t.title)}</span>
+            </div>
+            <div style="font-size:0.7rem;color:var(--color-text-muted);padding-left:14px;">${escHtml(t.projectName||'—')}</div>
+        </div>`;
+    }).join('');
+}
+
+function renderUpcoming() {
+    const now = new Date();
+    const upcoming = allTasksForCal
+        .filter(t => t.dueDate && new Date(t.dueDate) >= now && taskStatus(t) !== 'done')
+        .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+        .slice(0, 8);
+
+    const container = document.getElementById('upcomingList');
+    if (!upcoming.length) {
+        container.innerHTML = '<div style="text-align:center;font-size:0.8rem;color:var(--color-text-muted);padding:16px;">No upcoming deadlines</div>';
+        return;
+    }
+
+    container.innerHTML = upcoming.map(t => {
+        const d = new Date(t.dueDate);
+        const diff = Math.ceil((d - now) / 86400000);
+        const diffStr = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : `In ${diff} days`;
+        const urgent = diff <= 2;
+        return `<div style="display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--color-border);">
+            <div style="width:6px;height:6px;border-radius:50%;background:${t.projectColor||'#6366f1'};margin-top:6px;flex-shrink:0;"></div>
+            <div style="flex:1;min-width:0;">
+                <div style="font-size:0.78rem;font-weight:600;color:var(--color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(t.title)}</div>
+                <div style="font-size:0.68rem;color:var(--color-text-muted);">${escHtml(t.projectName)}</div>
+            </div>
+            <span style="font-size:0.65rem;font-weight:700;color:${urgent ? 'var(--color-danger)' : 'var(--color-text-subtle)'};white-space:nowrap;">${diffStr}</span>
+        </div>`;
+    }).join('');
+}
+
+function prevMonth() {
+    currentMonth--;
+    if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+    renderCalendar();
+    document.getElementById('selectedDayCard').style.display = 'none';
+}
+
+function nextMonth() {
+    currentMonth++;
+    if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+    renderCalendar();
+    document.getElementById('selectedDayCard').style.display = 'none';
+}
+
+function goToday() {
+    const now = new Date();
+    currentYear  = now.getFullYear();
+    currentMonth = now.getMonth();
+    renderCalendar();
+}
+</script>
+}

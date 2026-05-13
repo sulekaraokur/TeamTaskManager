@@ -21,9 +21,7 @@ C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\ne
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\scopedcss\Pages\Shared\_Layout.cshtml.rz.scp.css
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\scopedcss\bundle\TeamTaskManager.Web.styles.css
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\scopedcss\projectbundle\TeamTaskManager.Web.bundle.scp.css
-C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\hl80jt8qpe-{0}-b9sayid5wm-b9sayid5wm.gz
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\upgun8de4p-{0}-61n19gt1b8-61n19gt1b8.gz
-C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\ifkhb367ku-{0}-xtxxf3hu2r-xtxxf3hu2r.gz
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\y3234u0lsi-{0}-bqjiyaj88i-bqjiyaj88i.gz
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\dpdydvhz8h-{0}-c2jlpeoesf-c2jlpeoesf.gz
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\9yiu4idrgf-{0}-erw9l3u2r3-erw9l3u2r3.gz
@@ -96,3 +94,5 @@ C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\ne
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\TeamTaskManager.Web.genruntimeconfig.cache
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\ref\TeamTaskManager.Web.dll
 C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\TeamTaskManager.Web.sourcelink.json
+C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\ifkhb367ku-{0}-4a05qunhdm-4a05qunhdm.gz
+C:\Users\sulek\OneDrive\Desktop\TeamTaskManager\TeamTaskManager.Web\obj\Debug\net10.0\compressed\hl80jt8qpe-{0}-yqyjnq6iwb-yqyjnq6iwb.gz
