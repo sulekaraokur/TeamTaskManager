@@ -254,7 +254,7 @@
                         <option value="">Unassigned</option>
                     </select>
                 </div>
-                <div style="margin-left:auto;">
+                <div style="margin-left:auto;" id="taskModalDeleteBtnContainer">
                     <button class="btn btn-danger btn-sm" onclick="deleteTask(document.getElementById('modalTaskId').value)">
                         <i class="bi bi-trash3"></i> Delete
                     </button>
@@ -413,7 +413,7 @@ async function loadDashboardData() {
         allProjects.forEach((p, pi) => {
             const tasks = Array.isArray(p.tasks) ? p.tasks : (p.tasks?.$values || []);
             tasks.forEach(t => {
-                allTasks.push({ ...t, projectName: p.name || p.title, projectId: p.id, _projIdx: pi });
+                allTasks.push({ ...t, projectName: p.name || p.title, projectId: p.id, _projIdx: pi, myRole: p.myRole });
             });
         });
 
@@ -631,9 +631,11 @@ function renderListView(tasks) {
             </td>
             <td style="font-size:0.8rem;color:var(--color-text-muted);">${dateStr}</td>
             <td>
+                ${(t.myRole === 1 || t.myRole === 2 || String(t.myRole).toUpperCase() === 'ADMIN' || String(t.myRole).toUpperCase() === 'MANAGER') ? `
                 <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();deleteTask(${t.id})">
                     <i class="bi bi-trash3" style="color:var(--color-danger);"></i>
                 </button>
+                ` : ''}
             </td>
         </tr>`;
     }).join('');
@@ -838,6 +840,9 @@ window.openTaskModal = function(id) {
 
     document.getElementById('taskStatusSelect').value = taskStatus(task);
     document.getElementById('taskModalAssignee').value = task.assignedUserId || '';
+
+    const canDelete = task.myRole === 1 || task.myRole === 2 || String(task.myRole).toUpperCase() === 'ADMIN' || String(task.myRole).toUpperCase() === 'MANAGER';
+    document.getElementById('taskModalDeleteBtnContainer').style.display = canDelete ? 'block' : 'none';
 
     loadComments(id);
     openModal('taskDetailModal');

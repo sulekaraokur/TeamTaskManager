@@ -74,7 +74,7 @@
 <!-- Kanban Board -->
 <div id="myKanbanView">
     <div class="kanban-board">
-        <div class="kanban-column">
+        <div class="kanban-column" id="my-col-todo" data-status="todo" ondragover="myDragOver(event)" ondrop="myDrop(event, 'todo')" ondragleave="myDragLeave(event)">
             <div class="kanban-col-header">
                 <div class="kanban-col-title">
                     <span class="kanban-col-dot dot-todo"></span> Todo
@@ -83,7 +83,7 @@
             </div>
             <div class="kanban-cards" id="my-cards-todo"></div>
         </div>
-        <div class="kanban-column">
+        <div class="kanban-column" id="my-col-inprogress" data-status="inprogress" ondragover="myDragOver(event)" ondrop="myDrop(event, 'inprogress')" ondragleave="myDragLeave(event)">
             <div class="kanban-col-header">
                 <div class="kanban-col-title">
                     <span class="kanban-col-dot dot-inprogress"></span> In Progress
@@ -92,7 +92,7 @@
             </div>
             <div class="kanban-cards" id="my-cards-inprogress"></div>
         </div>
-        <div class="kanban-column">
+        <div class="kanban-column" id="my-col-review" data-status="review" ondragover="myDragOver(event)" ondrop="myDrop(event, 'review')" ondragleave="myDragLeave(event)">
             <div class="kanban-col-header">
                 <div class="kanban-col-title">
                     <span class="kanban-col-dot dot-review"></span> Review
@@ -101,7 +101,7 @@
             </div>
             <div class="kanban-cards" id="my-cards-review"></div>
         </div>
-        <div class="kanban-column">
+        <div class="kanban-column" id="my-col-done" data-status="done" ondragover="myDragOver(event)" ondrop="myDrop(event, 'done')" ondragleave="myDragLeave(event)">
             <div class="kanban-col-header">
                 <div class="kanban-col-title">
                     <span class="kanban-col-dot dot-done"></span> Done
@@ -144,6 +144,7 @@ if (!token) window.location.href = '/';
 
 let myTasks = [];
 let myView = 'kanban';
+let myDraggingId = null;
 
 const STATUS_MAP = { todo:'todo', inprogress:'inprogress', review:'review', done:'done' };
 const STATUS_LABELS = { todo:'Todo', inprogress:'In Progress', review:'Review', done:'Done' };
@@ -253,7 +254,10 @@ function renderMyKanban(tasks) {
             const dateStr = t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-US',{month:'short',day:'numeric'}) : '';
             const isOverdue = t.dueDate && new Date(t.dueDate) < now && k !== 'done';
             return `
-            <div class="task-card" onclick="void(0)">
+            <div class="task-card" id="mytask-${t.id}"
+                 draggable="true"
+                 ondragstart="myDragStart(event, ${t.id})"
+                 ondragend="myDragEnd(event)">
                 <div class="task-priority-bar priority-${pClass}"></div>
                 <div class="task-card-content">
                     <div class="task-tags">
@@ -312,6 +316,69 @@ function switchMyView(v) {
     document.getElementById('myKanbanView').style.display = v === 'kanban' ? 'block' : 'none';
     document.getElementById('myListView').style.display   = v === 'list'   ? 'block' : 'none';
     renderMyTasks();
+}
+
+// ══════════════════════════════════════
+// DRAG & DROP
+// ══════════════════════════════════════
+function myDragStart(event, taskId) {
+    myDraggingId = taskId;
+    event.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => { const el = document.getElementById(`mytask-${taskId}`); if(el) el.classList.add('dragging'); }, 0);
+}
+
+function myDragEnd(event) {
+    if (myDraggingId) {
+        const el = document.getElementById(`mytask-${myDraggingId}`);
+        if (el) el.classList.remove('dragging');
+    }
+}
+
+function myDragOver(event) {
+    event.preventDefault();
+    event.currentTarget.classList.add('drag-over');
+}
+
+function myDragLeave(event) {
+    event.currentTarget.classList.remove('drag-over');
+}
+
+async function myDrop(event, newStatus) {
+    event.preventDefault();
+    event.currentTarget.classList.remove('drag-over');
+    if (!myDraggingId) return;
+
+    const task = myTasks.find(t => t.id === myDraggingId);
+    if (!task) return;
+    if (taskStatus(task) === newStatus) { myDraggingId = null; return; }
+
+    // Optimistic UI update
+    task.status = newStatus;
+    task.isCompleted = newStatus === 'done';
+    updateMyStats();
+    renderMyTasks();
+
+    // API call
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Task/${myDraggingId}`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                title: task.title,
+                description: task.description,
+                isCompleted: newStatus === 'done',
+                status: newStatus,
+                priority: task.priority,
+                dueDate: task.dueDate,
+                assignedUserId: task.assignedUserId
+            })
+        });
+        if (!res.ok) showToast('Failed to update task status', 'error');
+        else showToast('Task status updated!', 'success');
+    } catch(e) {
+        showToast('Connection error', 'error');
+    }
+    myDraggingId = null;
 }
 </script>
 }

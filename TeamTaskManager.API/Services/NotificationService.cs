@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.SignalR;
+using TeamTaskManager.API.Hubs;
 using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
 
 namespace TeamTaskManager.API.Services;
 
-public class NotificationService(INotificationRepository repository) : INotificationService
+public class NotificationService(INotificationRepository repository, IHubContext<NotificationHub> hubContext) : INotificationService
 {
     public async Task<IEnumerable<Notification>> GetUserNotificationsAsync(int userId)
     {
@@ -40,5 +42,14 @@ public class NotificationService(INotificationRepository repository) : INotifica
         };
         await repository.AddAsync(notif);
         await repository.SaveChangesAsync();
+
+        // Push real-time notification
+        await hubContext.Clients.User(userId.ToString()).SendAsync("ReceiveNotification", new {
+            id = notif.Id,
+            title = notif.Title,
+            message = notif.Message,
+            type = notif.Type,
+            createdAt = notif.CreatedAt
+        });
     }
 }

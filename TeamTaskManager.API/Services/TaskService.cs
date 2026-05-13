@@ -85,6 +85,8 @@ public class TaskService : ITaskService
             //Task yoksa boş dön
         }
 
+        bool assigneeChanged = existingTask.AssignedUserId != request.AssignedUserId;
+        
         //3.Aşama: Updating or mapping
         existingTask.Title=request.Title;
         existingTask.Description=request.Description;
@@ -111,6 +113,16 @@ public class TaskService : ITaskService
             CreatedAt = DateTime.UtcNow
         });
         await _context.SaveChangesAsync();
+
+        if (assigneeChanged && request.AssignedUserId.HasValue)
+        {
+            await _notificationService.CreateNotificationAsync(
+                request.AssignedUserId.Value,
+                "New Task Assigned",
+                $"You've been assigned to: {existingTask.Title}",
+                "task"
+            );
+        }
 
         //5.Aşama: Son halini garsona(Controller) geri dönder
         return existingTask;

@@ -25,9 +25,10 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
+        policy.SetIsOriginAllowed(origin => true) // SignalR requires AllowCredentials and origin function
               .AllowAnyMethod()
-              .AllowAnyHeader();
+              .AllowAnyHeader()
+              .AllowCredentials();
     });
 });
 
@@ -89,6 +90,7 @@ builder.Services.AddScoped<ITaskService, TaskService>();
 //yorum comment modülü için bağımlılıkların(dependency injection) eklenmes
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 builder.Services.AddScoped<ICommentService, CommentService>();
+builder.Services.AddSignalR(); // Add SignalR
 builder.Services.AddScoped<INotificationRepository, NotificationRepository>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
@@ -156,7 +158,7 @@ app.UseAuthorization();  // Yetki Kontrolü (Buraya girmeye iznin var mı?)
 app.UseMiddleware<ExceptionHandlingMiddleware>();//should be upper of mapcontrollers.
 
 app.MapControllers();
-
+app.MapHub<TeamTaskManager.API.Hubs.NotificationHub>("/hubs/notifications");
 
 app.Run();
 

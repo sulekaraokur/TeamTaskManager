@@ -466,6 +466,49 @@
     }
 </script>
 
+<!-- SignalR -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl(`${window.API_BASE_URL}/hubs/notifications`, {
+            accessTokenFactory: () => token
+        })
+        .withAutomaticReconnect()
+        .build();
+
+    connection.on("ReceiveNotification", (notif) => {
+        // Show Toast
+        window.showToast(notif.message, 'info');
+
+        // Show dot
+        const dot = document.getElementById('notifDot');
+        if (dot) dot.style.display = 'block';
+
+        // Add to list
+        const list = document.getElementById('notifList');
+        if (list) {
+            const empty = list.querySelector('.notif-empty');
+            if (empty) empty.remove();
+            
+            const div = document.createElement('div');
+            div.className = 'notif-item unread';
+            div.innerHTML = `
+                <div class="notif-title">${window.escHtml ? window.escHtml(notif.title) : notif.title}</div>
+                <div class="notif-message">${window.escHtml ? window.escHtml(notif.message) : notif.message}</div>
+                <div class="notif-time">${new Date(notif.createdAt).toLocaleTimeString()}</div>
+            `;
+            list.insertBefore(div, list.firstChild);
+        }
+    });
+
+    connection.start().catch(err => console.error("SignalR connection error:", err));
+});
+</script>
+
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
