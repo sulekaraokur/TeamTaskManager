@@ -56,9 +56,7 @@ public class TaskController : ControllerBase
     public async Task<IActionResult> GetTasksByProjectId([FromRoute] int projectId, [FromQuery] PaginationFilter filter)
     {
         var userId = GetCurrentUserId();
-        if (!await _permissionService.HasProjectPermissionAsync(userId, projectId, ProjectRole.MEMBER))
-            return Forbid();
-
+        
         var tasks = await _taskService.GetTasksByProjectIdAsync(projectId,filter);
         return Ok(tasks);
     }

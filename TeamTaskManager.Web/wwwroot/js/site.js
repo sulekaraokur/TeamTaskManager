@@ -23,7 +23,39 @@ const i18n = {
         recentActivity: "Recent Activity",
         loading: "Loading...",
         workspace: "WORKSPACE",
-        newTeam: "TEAM"
+        newTeam: "TEAM",
+        settingsDesc: "Manage your account, notifications, and preferences.",
+        profile: "Profile",
+        password: "Password",
+        appearance: "Appearance",
+        profileInfo: "Profile Information",
+        emailAddress: "Email Address",
+        displayName: "Display Name",
+        roleTitle: "Role / Title",
+        saveChanges: "Save Changes",
+        changePassword: "Change Password",
+        currentPassword: "Current Password",
+        newPassword: "New Password",
+        confirmPassword: "Confirm New Password",
+        updatePassword: "Update Password",
+        notifPrefs: "Notification Preferences",
+        theme: "Theme",
+        accentColor: "Accent Color",
+        notifTaskAssign: "Task Assignments",
+        notifTaskAssignDesc: "Notify when a task is assigned to you",
+        notifDue: "Due Date Reminders",
+        notifDueDesc: "Alert 24 hours before task deadlines",
+        notifComments: "Comments",
+        notifCommentsDesc: "Notify when someone comments on your tasks",
+        notifProjects: "Project Updates",
+        notifProjectsDesc: "Get updates when project status changes",
+        notifDigest: "Weekly Digest",
+        notifDigestDesc: "Summary email of your week's activity",
+        compactMode: "Compact Mode",
+        compactModeDesc: "Reduces spacing for more content per screen",
+        animations: "Animations",
+        animationsDesc: "Enable smooth interface transitions",
+        aboutTTM: "About TeamTaskManager"
     },
     tr: {
         dashboard: "Panel",
@@ -49,7 +81,39 @@ const i18n = {
         recentActivity: "Son Etkinlikler",
         loading: "Yükleniyor...",
         workspace: "ÇALIŞMA ALANI",
-        newTeam: "EKİP"
+        newTeam: "EKİP",
+        settingsDesc: "Hesabınızı, bildirimlerinizi ve tercihlerinizi yönetin.",
+        profile: "Profil",
+        password: "Şifre",
+        appearance: "Görünüm",
+        profileInfo: "Profil Bilgileri",
+        emailAddress: "E-posta Adresi",
+        displayName: "Görünen Ad",
+        roleTitle: "Rol / Ünvan",
+        saveChanges: "Değişiklikleri Kaydet",
+        changePassword: "Şifreyi Değiştir",
+        currentPassword: "Mevcut Şifre",
+        newPassword: "Yeni Şifre",
+        confirmPassword: "Yeni Şifre (Tekrar)",
+        updatePassword: "Şifreyi Güncelle",
+        notifPrefs: "Bildirim Tercihleri",
+        theme: "Tema",
+        accentColor: "Vurgu Rengi",
+        notifTaskAssign: "Görev Atamaları",
+        notifTaskAssignDesc: "Size bir görev atandığında bildir",
+        notifDue: "Teslim Tarihi Hatırlatıcıları",
+        notifDueDesc: "Görev bitiş tarihinden 24 saat önce uyar",
+        notifComments: "Yorumlar",
+        notifCommentsDesc: "Görevlerinize yorum yapıldığında bildir",
+        notifProjects: "Proje Güncellemeleri",
+        notifProjectsDesc: "Proje durumu değiştiğinde güncellemeleri al",
+        notifDigest: "Haftalık Özet",
+        notifDigestDesc: "Haftalık etkinliklerinizin özet e-postası",
+        compactMode: "Sıkı Mod",
+        compactModeDesc: "Ekrana daha fazla içerik sığdırmak için boşlukları azaltır",
+        animations: "Animasyonlar",
+        animationsDesc: "Pürüzsüz arayüz geçişlerini etkinleştir",
+        aboutTTM: "TeamTaskManager Hakkında"
     }
 };
 
@@ -96,7 +160,7 @@ function applyTranslations() {
 }
 
 // ── Notifications (Real API Integrated) ──
-let notifications = [];
+var notifications = [];
 
 window.loadNotifications = async function() {
     const list = document.getElementById('notifList');
@@ -158,6 +222,25 @@ window.markNotifRead = async function(id) {
             updateNotificationsUI();
         }
     } catch(e) {}
+};
+
+window.markAllNotificationsReadLocally = function() {
+    const unread = notifications.filter(n => !n.isRead);
+    if (unread.length === 0) return;
+
+    // Optimistically update locally
+    notifications = notifications.map(n => ({ ...n, isRead: true }));
+    updateNotificationsUI();
+
+    // Background API calls (fire and forget)
+    const token = localStorage.getItem('token');
+    if (!token) return;
+    unread.forEach(n => {
+        fetch(`${window.API_BASE_URL}/api/Notification/${n.id}/read`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        }).catch(() => {});
+    });
 };
 
 window.clearNotifications = async function() {

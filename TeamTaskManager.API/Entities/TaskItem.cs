@@ -10,7 +10,7 @@ public class TaskItem
     public string Priority { get; set; } = "Medium"; // High, Medium, Low
     public DateTime? DueDate { get; set; }
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow; //Görevin oluşturulma tarihini temsil eder. Bu, görevin ne zaman oluşturulduğunu belirtmek için kullanılan bir DateTime değeridir.
+    public DateTime CreatedAt { get; set; } = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime(); //Görevin oluşturulma tarihini temsil eder. Bu, görevin ne zaman oluşturulduğunu belirtmek için kullanılan bir DateTime değeridir.
 
     //Eğitim notu: Bir görev yalnızca bir projeye ait olabilir,
     //N-1 ilişkisidir

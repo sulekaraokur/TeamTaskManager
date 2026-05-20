@@ -57,9 +57,6 @@ public class CommentController : ControllerBase
         var task = await _taskService.GetTaskByIdAsync(taskId);
         if (task == null) return NotFound();
 
-        if (!await _permissionService.HasProjectPermissionAsync(userId, task.ProjectId, ProjectRole.MEMBER))
-            return Forbid();
-
         var comments = await _commentService.GetCommentsByTaskIdAsync(taskId);
         return Ok(comments);
     }

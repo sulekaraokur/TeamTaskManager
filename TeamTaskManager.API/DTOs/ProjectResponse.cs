@@ -11,7 +11,7 @@ public class ProjectResponse
     public string Name { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
-    public ProjectRole MyRole { get; set; }
+    public ProjectRole? MyRole { get; set; }
     public int TaskCount { get; set; }
     public int CompletedTaskCount { get; set; }
     public List<TaskItemDto> Tasks { get; set; } = new();

@@ -28,6 +28,7 @@ public class ExceptionHandlingMiddleware
         {
             //Hata oluşursa burası çalışır. 
             _logger.LogError(ex, "Beklenmedik bir hata oluştu."); //İstisna loglanır.
+            System.IO.File.WriteAllText("error.log", ex.ToString());
             await HandleExceptionAsync(context, ex); //İstisna işlenir ve istemciye uygun bir hata mesajı döner.
         }
     }

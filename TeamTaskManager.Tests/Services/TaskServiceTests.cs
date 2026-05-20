@@ -1,5 +1,7 @@
 using AutoMapper;
+using Microsoft.EntityFrameworkCore;
 using Moq;
+using TeamTaskManager.API.Data;
 using TeamTaskManager.API.DTOs;
 using TeamTaskManager.API.Entities;
 using TeamTaskManager.API.Interfaces;
@@ -12,6 +14,8 @@ public class TaskServiceTests
 {
     private readonly Mock<ITaskRepository> _mockTaskRepository;
     private readonly Mock<IMapper> _mockMapper;
+    private readonly Mock<INotificationService> _mockNotificationService;
+    private readonly AppDbContext _context;
     private readonly TaskService _taskService;
 
     public TaskServiceTests()
@@ -19,10 +23,21 @@ public class TaskServiceTests
         //1.Arrange: Service'ın bağımlılıklarını mock(sahte) olarak üretiyoruz
         _mockTaskRepository = new Mock<ITaskRepository>();
         _mockMapper = new Mock<IMapper>();
+        _mockNotificationService = new Mock<INotificationService>();
 
-        //service i sahte nesnelerle(veritabanına bağlanmayan kopyalarla)
-        //ayağa kaldırıyoruz.
-        _taskService = new TaskService(_mockTaskRepository.Object, _mockMapper.Object);
+        // InMemory AppDbContext oluşturuyoruz
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+        _context = new AppDbContext(options);
+
+        // service'i sahte nesnelerle ayağa kaldırıyoruz.
+        _taskService = new TaskService(
+            _mockTaskRepository.Object, 
+            _mockMapper.Object, 
+            _mockNotificationService.Object, 
+            _context
+        );
     }
 
     [Fact] //bunun bir test metodu olduğunu xUnit'e bildirir

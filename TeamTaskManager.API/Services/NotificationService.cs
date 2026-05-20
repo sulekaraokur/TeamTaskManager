@@ -37,7 +37,7 @@ public class NotificationService(INotificationRepository repository, IHubContext
             Title = title,
             Message = message,
             Type = type,
-            CreatedAt = DateTime.UtcNow,
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime(),
             IsRead = false
         };
         await repository.AddAsync(notif);
@@ -53,3 +53,4 @@ public class NotificationService(INotificationRepository repository, IHubContext
         });
     }
 }
+

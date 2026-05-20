@@ -18,7 +18,7 @@ public class Notification
 
     public bool IsRead { get; set; } = false;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime();
 
     // Relationship to User
     [Required]
@@ -46,5 +46,6 @@ public class ActivityEvent
     [Required]
     public string Message { get; set; } = string.Empty;
 
-    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAt { get; set; } = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime();
 }
+

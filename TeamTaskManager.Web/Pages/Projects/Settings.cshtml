@@ -105,14 +105,10 @@
         </div>
         <div class="modal-body">
             <div class="form-group">
-                <label class="form-label">Search Users</label>
-                <div class="search-bar" style="width:100%; border:1.5px solid var(--color-border); background:var(--color-surface-2);">
-                    <i class="bi bi-search search-icon"></i>
-                    <input type="text" id="userSearch" placeholder="Type username or email..." oninput="searchUsers()">
-                </div>
-                <div id="userSearchResults" style="margin-top:12px; max-height:200px; overflow-y:auto; border-radius:var(--radius-md);">
-                    <!-- Results will appear here -->
-                </div>
+                <label class="form-label">User</label>
+                <select id="inviteUserId" class="form-control">
+                    <option value="">Loading users...</option>
+                </select>
             </div>
             <div class="form-group">
                 <label class="form-label">Role</label>
@@ -124,6 +120,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-secondary" onclick="closeModal('inviteModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="inviteUser()"><i class="bi bi-person-plus"></i> Invite User</button>
         </div>
     </div>
 </div>
@@ -217,8 +214,7 @@ function renderMembers() {
         const roleClass = m.role === 1 ? 'role-admin' : m.role === 2 ? 'role-manager' : 'role-member';
         
         // Can I manage this person?
-        // ADMIN can manage everyone. MANAGER can only manage MEMBERS.
-        const canManage = (myRole === 1 && user.id !== getCurrentUserId()) || (myRole === 2 && m.role === 3);
+        const canManage = (myRole === 1 && user.id != getCurrentUserId()) || (myRole === 2 && m.role === 3);
 
         return `
         <div class="member-row">
@@ -297,16 +293,7 @@ async function removeMember(targetUserId) {
 }
 
 // User Search for Invite
-async function searchUsers() {
-    const query = document.getElementById('userSearch').value;
-    if (query.length < 2) {
-        document.getElementById('userSearchResults').innerHTML = '';
-        return;
-    }
-
-    // Since we don't have a search endpoint yet, we might need one or list all.
-    // Let's assume there's a GET /api/User/search?q=
-    // For now I'll create a simple search if endpoint exists, or mock it if not.
+async function loadUsersForInvite() {
     try {
         const res = await fetch(`${window.API_BASE_URL}/api/User`, {
             headers: { 'Authorization': `Bearer ${token}` }
@@ -314,52 +301,49 @@ async function searchUsers() {
         if (res.ok) {
             let users = await res.json();
             users = users.$values || users;
-            const filtered = users.filter(u => 
-                (u.username.toLowerCase().includes(query.toLowerCase()) || 
-                 u.email.toLowerCase().includes(query.toLowerCase())) &&
-                !projectMembers.some(pm => pm.userId === u.id)
-            );
+            const filtered = users.filter(u => !projectMembers.some(pm => pm.userId === u.id));
 
-            const results = document.getElementById('userSearchResults');
+            const sel = document.getElementById('inviteUserId');
             if (filtered.length === 0) {
-                results.innerHTML = '<div style="padding:10px; font-size:0.8rem; color:var(--color-text-muted);">No users found</div>';
+                sel.innerHTML = '<option value="">No available users</option>';
                 return;
             }
 
-            results.innerHTML = filtered.map(u => `
-                <div onclick="inviteUser(${u.id})" style="padding:10px; border-bottom:1px solid var(--color-border); cursor:pointer; display:flex; justify-content:space-between; align-items:center;">
-                    <div>
-                        <div style="font-weight:600; font-size:0.85rem;">${escHtml(u.username)}</div>
-                        <div style="font-size:0.7rem; color:var(--color-text-muted);">${escHtml(u.email)}</div>
-                    </div>
-                    <i class="bi bi-plus-circle" style="color:var(--color-primary);"></i>
-                </div>
+            sel.innerHTML = filtered.map(u => `
+                <option value="${u.id}">${escHtml(u.username)} (${escHtml(u.email)})</option>
             `).join('');
         }
     } catch(e) {}
 }
 
-async function inviteUser(targetUserId) {
+async function inviteUser() {
+    const sel = document.getElementById('inviteUserId');
+    const targetUserId = sel.value;
+    if (!targetUserId) {
+        showToast('Please select a user', 'error');
+        return;
+    }
+
     const role = document.getElementById('inviteRole').value;
     try {
         const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}/members`, {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ userId: targetUserId, role: parseInt(role) })
+            body: JSON.stringify({ userId: parseInt(targetUserId), role: parseInt(role) })
         });
         if (res.ok) {
             showToast('User invited! ✓', 'success');
             closeModal('inviteModal');
             await fetchMembers();
         } else {
-            showToast('Failed to invite user', 'error');
+            const err = await res.text();
+            showToast(err || 'Failed to invite user', 'error');
         }
     } catch(e) { showToast('Connection error', 'error'); }
 }
 
 function openInviteModal() {
-    document.getElementById('userSearch').value = '';
-    document.getElementById('userSearchResults').innerHTML = '';
+    loadUsersForInvite();
     
     // Managers can only invite Members
     const roleSel = document.getElementById('inviteRole');

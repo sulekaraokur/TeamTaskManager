@@ -8,7 +8,7 @@ public class Project
     public string Name { get; set; } = string.Empty; //Projenin adını temsil eder. Bu, projenin tanımlayıcı bir özelliğidir ve genellikle kullanıcı tarafından sağlanır.
     public string Description { get; set; } = string.Empty; //Projenin açıklamasını temsil eder. Bu, projenin amacını veya içeriğini açıklamak için kullanılabilir.
     public DateTime CreatedAt
-     { get; set; } = DateTime.UtcNow; //Projenin oluşturulma tarihi
+     { get; set; } = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime(); //Projenin oluşturulma tarihi
 
     //Eğitim notu: bir projenin içinde birden fazla görev olabilir,
     //1-N ilişkisidir

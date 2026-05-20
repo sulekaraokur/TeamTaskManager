@@ -1,0 +1,1018 @@
+@page "/projects/{projectKey}/tasks"
+@{
+    ViewData["Title"] = "Project Tasks";
+    ViewData["TopbarTitle"] = "Tasks";
+}
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     PAGE HEADER
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div class="page-header">
+    <div class="page-header-left fade-in-up">
+        <h1 id="tasksPageTitle">Task Management</h1>
+        <p style="color:var(--color-text-muted);">Organize and track tasks for this project.</p>
+    </div>
+    <div class="page-header-right">
+        <button class="btn btn-secondary btn-sm" onclick="loadDashboardData()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+    </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     STAT CARDS
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div class="stat-grid">
+
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-blue"><i class="bi bi-list-task"></i></div>
+        <div class="stat-card-label" data-i18n="totalTasks">Total Tasks</div>
+        <div class="stat-card-value" id="totalTaskCount">0</div>
+        <div class="stat-card-trend"><i class="bi bi-arrow-up-short"></i> This week</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-green"><i class="bi bi-check2-circle"></i></div>
+        <div class="stat-card-label" data-i18n="completedTasks">Completed</div>
+        <div class="stat-card-value" id="completedCount">0</div>
+        <div class="stat-card-trend"><i class="bi bi-arrow-up-short"></i> Tasks done</div>
+    </div>
+    <div class="stat-card fade-in-up">
+        <div class="stat-card-icon stat-icon-orange"><i class="bi bi-clock-history"></i></div>
+        <div class="stat-card-label" data-i18n="openTasks">In Progress</div>
+        <div class="stat-card-value" id="inProgressCount">0</div>
+        <div class="stat-card-trend down"><i class="bi bi-arrow-right-short"></i> Active tasks</div>
+    </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     VIEW SWITCHER + FILTERS TOOLBAR
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div class="toolbar">
+    <div style="display:flex;align-items:center;gap:16px;">
+
+        <!-- View Switcher -->
+        <div class="view-switcher">
+            <button class="view-btn active" id="viewKanban" onclick="switchView('kanban')">
+                <i class="bi bi-kanban"></i> Kanban
+            </button>
+            <button class="view-btn" id="viewList" onclick="switchView('list')">
+                <i class="bi bi-list-ul"></i> List
+            </button>
+        </div>
+    </div>
+
+    <div class="filters">
+        <select class="filter-select" id="filterPriority" onchange="applyFilters()">
+            <option value="">All Priorities</option>
+            <option value="High">ğŸ”´ High</option>
+            <option value="Medium">ğŸŸ¡ Medium</option>
+            <option value="Low">ğŸŸ¢ Low</option>
+        </select>
+        <select class="filter-select" id="filterStatus" onchange="applyFilters()">
+            <option value="">All Status</option>
+            <option value="todo">Todo</option>
+            <option value="inprogress">In Progress</option>
+            <option value="review">Review</option>
+            <option value="done">Done</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="createTaskBtn" onclick="openCreateTaskModal()">
+            <i class="bi bi-plus-lg"></i> Create Task
+        </button>
+    </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     KANBAN VIEW
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+    <div class="kanban-board" id="kanbanBoard">
+        <!-- Todo Column -->
+        <div class="kanban-column" id="col-todo" data-status="todo"
+             ondragover="onDragOver(event)" ondrop="onDrop(event,'todo')" ondragleave="onDragLeave(event)">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-todo"></span>
+                    Todo
+                    <span class="kanban-col-count" id="count-todo">0</span>
+                </div>
+                <button class="kanban-add-card" onclick="openCreateTaskModal('todo')" title="Add task">
+                    <i class="bi bi-plus"></i>
+                </button>
+            </div>
+            <div class="kanban-cards" id="cards-todo"></div>
+        </div>
+
+        <!-- In Progress Column -->
+        <div class="kanban-column" id="col-inprogress" data-status="inprogress"
+             ondragover="onDragOver(event)" ondrop="onDrop(event,'inprogress')" ondragleave="onDragLeave(event)">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-inprogress"></span>
+                    In Progress
+                    <span class="kanban-col-count" id="count-inprogress">0</span>
+                </div>
+                <button class="kanban-add-card" onclick="openCreateTaskModal('inprogress')" title="Add task">
+                    <i class="bi bi-plus"></i>
+                </button>
+            </div>
+            <div class="kanban-cards" id="cards-inprogress"></div>
+        </div>
+
+        <!-- Review Column -->
+        <div class="kanban-column" id="col-review" data-status="review"
+             ondragover="onDragOver(event)" ondrop="onDrop(event,'review')" ondragleave="onDragLeave(event)">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-review"></span>
+                    Review
+                    <span class="kanban-col-count" id="count-review">0</span>
+                </div>
+                <button class="kanban-add-card" onclick="openCreateTaskModal('review')" title="Add task">
+                    <i class="bi bi-plus"></i>
+                </button>
+            </div>
+            <div class="kanban-cards" id="cards-review"></div>
+        </div>
+
+        <!-- Done Column -->
+        <div class="kanban-column" id="col-done" data-status="done"
+             ondragover="onDragOver(event)" ondrop="onDrop(event,'done')" ondragleave="onDragLeave(event)">
+            <div class="kanban-col-header">
+                <div class="kanban-col-title">
+                    <span class="kanban-col-dot dot-done"></span>
+                    Done
+                    <span class="kanban-col-count" id="count-done">0</span>
+                </div>
+                <button class="kanban-add-card" onclick="openCreateTaskModal('done')" title="Add task">
+                    <i class="bi bi-plus"></i>
+                </button>
+            </div>
+            <div class="kanban-cards" id="cards-done"></div>
+        </div>
+    </div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     LIST VIEW (hidden by default)
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div id="listView" style="display:none; padding: 0 20px;">
+    <div class="card-surface" style="padding: 0; overflow: hidden; border: 1.5px solid var(--color-border); border-radius: var(--radius-lg);">
+        <div style="overflow-x:auto;">
+            <table class="table" style="width:100%; border-collapse: collapse; min-width: 800px;">
+                <thead style="background: var(--color-surface-2);">
+                    <tr style="border-bottom: 2px solid var(--color-border);">
+                        <th style="padding: 16px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Task</th>
+                        <th style="padding: 16px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Project</th>
+                        <th style="padding: 16px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Status</th>
+                        <th style="padding: 16px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Priority</th>
+                        <th style="padding: 16px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Assignee</th>
+                        <th style="padding: 16px; text-align: left; font-size: 0.75rem; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Due Date</th>
+                        <th style="padding: 16px; width: 50px;"></th>
+                    </tr>
+                </thead>
+                <tbody id="listTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     CALENDAR VIEW (hidden by default)
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div id="calendarView" style="display:block; margin-top:24px; padding: 0 20px;">
+    <div class="card-surface" style="padding:20px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button class="btn btn-ghost btn-sm" onclick="changeDashCalMonth(-1)"><i class="bi bi-chevron-left"></i></button>
+                <h3 id="dashCalMonthLabel" style="font-weight:700;font-size:1rem;margin:0;min-width:140px;text-align:center;">Month Year</h3>
+                <button class="btn btn-ghost btn-sm" onclick="changeDashCalMonth(1)"><i class="bi bi-chevron-right"></i></button>
+            </div>
+            <button class="btn btn-secondary btn-sm" onclick="resetDashCal()">Today</button>
+        </div>
+        <div id="dashCalGrid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--color-border);border:1px solid var(--color-border);border-radius:var(--radius-lg);overflow:hidden;">
+            <!-- Headers -->
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">SUN</div>
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">MON</div>
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">TUE</div>
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">WED</div>
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">THU</div>
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">FRI</div>
+            <div style="background:var(--color-surface-2);padding:8px;text-align:center;font-size:0.7rem;font-weight:700;color:var(--color-text-muted);">SAT</div>
+            <!-- Cells filled by JS -->
+        </div>
+    </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     TASK DETAIL MODAL
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div class="modal-overlay" id="taskDetailModal">
+    <div class="modal-box" style="max-width:620px;">
+        <div class="modal-header">
+            <span class="modal-title" id="taskModalTitle">Task Details</span>
+            <button class="modal-close" onclick="closeModal('taskDetailModal')">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="modal-body">
+            <input type="hidden" id="modalTaskId">
+
+            <!-- Status Row -->
+            <div style="display:flex;align-items:center;gap:16px;padding:12px 16px;background:var(--color-surface-2);border-radius:var(--radius-md);margin-bottom:16px;flex-wrap:wrap;">
+                <div>
+                    <div style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted);margin-bottom:4px;">Status</div>
+                    <select class="filter-select" id="taskStatusSelect" onchange="updateTaskStatus()">
+                        <option value="todo">ğŸ“‹ Todo</option>
+                        <option value="inprogress">ğŸ”µ In Progress</option>
+                        <option value="review">ğŸŸ¡ Review</option>
+                        <option value="done">âœ… Done</option>
+                    </select>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted);margin-bottom:4px;">Priority</div>
+                    <span class="priority-badge" id="taskModalPriority">Medium</span>
+                </div>
+                <div>
+                    <div style="font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;color:var(--color-text-muted);margin-bottom:4px;">Assignee</div>
+                    <select class="filter-select" id="taskModalAssignee" onchange="updateTaskAssignee()">
+                        <option value="">Unassigned</option>
+                    </select>
+                </div>
+                <div style="margin-left:auto;" id="taskModalDeleteBtnContainer">
+                    <button class="btn btn-danger btn-sm" onclick="deleteTask(document.getElementById('modalTaskId').value)">
+                        <i class="bi bi-trash3"></i> Delete
+                    </button>
+                </div>
+            </div>
+
+            <!-- Description -->
+            <p id="taskModalDesc" style="color:var(--color-text-muted);font-size:0.875rem;margin-bottom:16px;line-height:1.6;"></p>
+
+            <hr style="border-color:var(--color-border);margin:16px 0;">
+
+            <!-- Comments -->
+            <h6 style="font-weight:700;font-size:0.875rem;margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+                <i class="bi bi-chat-left-text" style="color:var(--color-primary);"></i> Comments
+            </h6>
+            <div id="commentsList" style="max-height:240px;overflow-y:auto;margin-bottom:12px;"></div>
+
+            <!-- Comment Input -->
+            <div style="display:flex;gap:8px;">
+                <input type="text" id="newCommentInput" class="form-control"
+                       placeholder="Write a comment..." style="flex:1;"
+                       onkeypress="if(event.key==='Enter') window.addComment()">
+                <button class="btn btn-primary btn-sm" onclick="window.addComment()">
+                    <i class="bi bi-send"></i> Send
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+     CREATE TASK MODAL
+â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
+<div class="modal-overlay" id="createTaskModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <span class="modal-title">âœ¨ Create New Task</span>
+            <button class="modal-close" onclick="closeModal('createTaskModal')"><i class="bi bi-x-lg"></i></button>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label">Task Title *</label>
+                <input type="text" id="newTaskTitle" class="form-control" placeholder="Enter task title...">
+            </div>
+            <div class="form-group">
+                <label class="form-label">Description</label>
+                <textarea id="newTaskDesc" class="form-control" rows="3" placeholder="Add a description..."></textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group">
+                    <label class="form-label">Project</label>
+                    <select id="newTaskProject" class="form-control form-select"></select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Priority</label>
+                    <select id="newTaskPriority" class="form-control form-select">
+                        <option value="Low">ğŸŸ¢ Low</option>
+                        <option value="Medium" selected>ğŸŸ¡ Medium</option>
+                        <option value="High">ğŸ”´ High</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+                <div class="form-group">
+                    <label class="form-label">Status</label>
+                    <select id="newTaskStatus" class="form-control form-select">
+                        <option value="todo">ğŸ“‹ Todo</option>
+                        <option value="inprogress">ğŸ”µ In Progress</option>
+                        <option value="review">ğŸŸ¡ Review</option>
+                        <option value="done">âœ… Done</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Due Date</label>
+                    <input type="date" id="newTaskDue" class="form-control">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Assignee</label>
+                <select id="newTaskAssignee" class="form-control form-select">
+                    <option value="">Unassigned</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal('createTaskModal')">Cancel</button>
+            <button class="btn btn-primary" onclick="createTask()">
+                <i class="bi bi-plus-lg"></i> Create Task
+            </button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const token = localStorage.getItem('token');
+if (!token) { window.location.href = '/'; }
+
+// â”€â”€ State â”€â”€
+let allProjects = [];
+let allTasks    = [];
+let allUsers    = [];
+let draggingId  = null;
+let currentView = 'kanban';
+let dashCalYear, dashCalMonth;
+
+// â”€â”€ Status mapping â”€â”€
+const STATUS_MAP = {
+    todo:       { label: 'Todo',        col: 'todo' },
+    inprogress: { label: 'In Progress', col: 'inprogress' },
+    review:     { label: 'Review',      col: 'review' },
+    done:       { label: 'Done',        col: 'done' }
+};
+
+// Backward compat: isCompleted â†’ done status
+function taskStatus(t) {
+    if (t.status) return t.status.toLowerCase().replace(' ', '');
+    return t.isCompleted ? 'done' : 'todo';
+}
+
+// â”€â”€ Priority â”€â”€
+const PRIORITY_COLORS = { high:'red', medium:'orange', low:'green' };
+function priorityClass(p)  { return (p||'medium').toLowerCase(); }
+function avatarClass(idx)  { const cls = ['av-1','av-2','av-3','av-4','av-5']; return cls[idx % cls.length]; }
+function initials(str)     { if(!str) return '?'; return str.substring(0,2).toUpperCase(); }
+function escHtml(s)        { if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// â”€â”€ Load â”€â”€
+const parts = window.location.pathname.split('/').filter(Boolean);
+const projectKey = parts[1];
+let currentProject = null;
+
+document.addEventListener('DOMContentLoaded', loadDashboardData);
+
+async function loadDashboardData() {
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, {
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+        });
+        if (!res.ok) { if (res.status === 401) { localStorage.removeItem('token'); window.location.href = '/'; } return; }
+        
+        currentProject = await res.json();
+        
+        try {
+            const userRes = await fetch(`${window.API_BASE_URL}/api/Auth/users`, {
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+            });
+            if (userRes.ok) {
+                allUsers = await userRes.json();
+                populateAssigneeDropdowns();
+            }
+        } catch(e) { console.warn("Could not load users", e); }
+
+        // Fetch project members for assignee dropdown maybe? Let's just use all users for now.
+        
+        const tasks = Array.isArray(currentProject.tasks) ? currentProject.tasks : (currentProject.tasks?.$values || []);
+        allTasks = tasks.map(t => ({
+            ...t, 
+            projectName: currentProject.name || currentProject.title, 
+            projectId: currentProject.id, 
+            _projIdx: 0, 
+            myRole: currentProject.myRole
+        }));
+
+        // Stats
+        updateDashboardCounters();
+        populateCreateTaskDropdown();
+
+        // Update Topbar Title
+        const titleNode = document.querySelector('.topbar-title span');
+        if (titleNode) titleNode.textContent = currentProject.name || currentProject.title;
+        
+        // Hide create button if not allowed
+        const createBtn = document.getElementById('createTaskBtn');
+        const canEdit = currentProject.myRole === 1 || currentProject.myRole === 2 || currentProject.myRole === 3 || 
+                        String(currentProject.myRole).toUpperCase() === 'ADMIN' || 
+                        String(currentProject.myRole).toUpperCase() === 'MANAGER' || 
+                        String(currentProject.myRole).toUpperCase() === 'MEMBER';
+        if (createBtn) createBtn.style.display = canEdit ? 'inline-block' : 'none';
+        document.querySelectorAll('.kanban-add-card').forEach(b => b.style.display = canEdit ? '' : 'none');
+
+        const now = new Date();
+        dashCalYear = now.getFullYear();
+        dashCalMonth = now.getMonth();
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('createTask') === 'true') {
+            openCreateTaskModal();
+        }
+
+        refreshViews();
+    } catch(e) {
+        console.error(e);
+        showToast('Failed to load project tasks.', 'error');
+    }
+}
+
+function populateCreateTaskDropdown() {
+    const sel = document.getElementById('newTaskProject');
+    sel.innerHTML = '';
+    if (currentProject) {
+        sel.innerHTML = `<option value="${currentProject.id}" selected>${escHtml(currentProject.name||currentProject.title)}</option>`;
+    }
+}
+
+function populateAssigneeDropdowns() {
+    const options = '<option value="">Unassigned</option>' + allUsers.map(u => `<option value="${u.id}">${escHtml(u.username)}</option>`).join('');
+    document.getElementById('newTaskAssignee').innerHTML = options;
+    document.getElementById('taskModalAssignee').innerHTML = options;
+}
+
+function getUserName(userId) {
+    if (!userId) return 'User';
+    const u = allUsers.find(x => String(x.id) === String(userId));
+    return u ? u.username : 'User';
+}
+
+function onProjectChange() {
+    // No-op for Tasks page
+    refreshViews();
+}
+
+function applyFilters() {
+    refreshViews();
+}
+
+function refreshViews() {
+    const filtered = getFilteredTasks();
+    if (currentView === 'kanban')   renderKanban(filtered);
+    if (currentView === 'list')     renderListView(filtered);
+}
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// KANBAN RENDER
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+function renderKanban(tasks) {
+    const cols = { todo:[], inprogress:[], review:[], done:[] };
+    tasks.forEach(t => {
+        const s = taskStatus(t);
+        if (cols[s] !== undefined) cols[s].push(t);
+        else cols.todo.push(t);
+    });
+
+    Object.keys(cols).forEach(colKey => {
+        const container = document.getElementById(`cards-${colKey}`);
+        const countEl   = document.getElementById(`count-${colKey}`);
+        countEl.textContent = cols[colKey].length;
+
+        if (cols[colKey].length === 0) {
+            container.innerHTML = `<div class="kanban-empty">
+                <i class="bi bi-inbox"></i>
+                <span>No tasks here</span>
+            </div>`;
+            return;
+        }
+
+        container.innerHTML = cols[colKey].map((t, i) => buildTaskCard(t, i)).join('');
+    });
+}
+
+function buildTaskCard(t, idx) {
+    const pClass   = priorityClass(t.priority || 'medium');
+    const avClass  = avatarClass(t._projIdx ?? idx);
+    const dateStr  = t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-US', {month:'short',day:'numeric'}) : '';
+    const isOverdue= t.dueDate && new Date(t.dueDate) < new Date() && taskStatus(t) !== 'done';
+
+    const tagMap = ['tag-purple','tag-blue','tag-green','tag-orange','tag-pink'];
+    const tagList = [t.projectName].filter(Boolean);
+    const tagsHtml = tagList.map((tag, i) =>
+        `<span class="tag ${tagMap[i % tagMap.length]}">${escHtml(tag)}</span>`
+    ).join('');
+
+    const assigneeName = getUserName(t.assignedUserId);
+    
+    // Check if user has permission to drag/edit (must not be View Only)
+    const canEdit = t.myRole === 1 || t.myRole === 2 || t.myRole === 3 || 
+                    String(t.myRole).toUpperCase() === 'ADMIN' || 
+                    String(t.myRole).toUpperCase() === 'MANAGER' || 
+                    String(t.myRole).toUpperCase() === 'MEMBER';
+
+    return `
+    <div class="task-card" id="task-${t.id}"
+         draggable="${canEdit ? 'true' : 'false'}"
+         ondragstart="${canEdit ? `onDragStart(event, ${t.id})` : ''}"
+         ondragend="${canEdit ? 'onDragEnd(event)' : ''}"
+         onclick="openTaskModal(${t.id})">
+        <div class="task-priority-bar priority-${pClass}"></div>
+        <div class="task-card-content">
+            <div class="task-tags">${tagsHtml}</div>
+            <div class="task-title">${escHtml(t.title)}</div>
+            <div class="task-meta">
+                <div class="task-assignee">
+                    <div class="avatar ${avClass}">${initials(assigneeName)}</div>
+                </div>
+                <div class="task-info-row">
+                    <span class="priority-badge ${pClass}">${(t.priority || 'Medium')}</span>
+                    ${dateStr ? `<span class="task-due ${isOverdue ? 'overdue' : ''}">
+                        <i class="bi bi-calendar3"></i> ${dateStr}
+                    </span>` : ''}
+                </div>
+            </div>
+        </div>
+    </div>`;
+}
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// LIST VIEW RENDER
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+function renderListView(tasks) {
+    const tbody = document.getElementById('listTableBody');
+    if (!tbody) return; // Safety check
+
+    if (!tasks.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--color-text-muted);">
+            <i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:8px;"></i>No tasks
+        </td></tr>`;
+        return;
+    }
+
+    const statusLabels = { todo:'Todo', inprogress:'In Progress', review:'Review', done:'Done' };
+    const statusColors = {
+        todo:'var(--color-text-subtle)', inprogress:'var(--color-info)',
+        review:'var(--color-warning)', done:'var(--color-success)'
+    };
+
+    tbody.innerHTML = tasks.map((t, i) => {
+        const s = taskStatus(t);
+        const pClass = priorityClass(t.priority || 'medium');
+        const dateStr = t.dueDate ? new Date(t.dueDate).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : 'â€”';
+        return `
+        <tr onclick="openTaskModal(${t.id})" style="cursor:pointer;">
+            <td>
+                <div style="font-weight:600;font-size:0.875rem;">${escHtml(t.title)}</div>
+                ${t.description ? `<div style="font-size:0.75rem;color:var(--color-text-muted);margin-top:2px;">${escHtml(t.description).substring(0,60)}â€¦</div>` : ''}
+            </td>
+            <td><span class="tag tag-purple">${escHtml(t.projectName||'â€”')}</span></td>
+            <td>
+                <span style="font-size:0.75rem;font-weight:600;color:${statusColors[s]||'inherit'};">
+                    ${statusLabels[s]||s}
+                </span>
+            </td>
+            <td><span class="priority-badge ${pClass}">${t.priority||'Medium'}</span></td>
+            <td>
+                <div class="avatar ${avatarClass(i)}" style="width:26px;height:26px;font-size:0.6rem;" title="${escHtml(getUserName(t.assignedUserId))}">
+                    ${initials(getUserName(t.assignedUserId))}
+                </div>
+            </td>
+            <td style="font-size:0.8rem;color:var(--color-text-muted);">${dateStr}</td>
+            <td>
+                ${(t.myRole === 1 || t.myRole === 2 || String(t.myRole).toUpperCase() === 'ADMIN' || String(t.myRole).toUpperCase() === 'MANAGER') ? `
+                <button class="btn btn-ghost btn-sm btn-icon" onclick="event.stopPropagation();deleteTask(${t.id})">
+                    <i class="bi bi-trash3" style="color:var(--color-danger);"></i>
+                </button>
+                ` : ''}
+            </td>
+        </tr>`;
+    }).join('');
+}
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// VIEW SWITCHER
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+function switchView(view) {
+    currentView = view;
+    
+    const kanban = document.getElementById('kanbanBoard');
+    const list   = document.getElementById('listView');
+    
+    if (kanban) kanban.style.display = view === 'kanban'   ? 'grid' : 'none';
+    if (list)   list.style.display   = view === 'list'     ? 'block' : 'none';
+
+    document.getElementById('viewKanban').classList.toggle('active',   view === 'kanban');
+    document.getElementById('viewList').classList.toggle('active',     view === 'list');
+
+    refreshViews();
+}
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// DASHBOARD CALENDAR
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+function renderDashboardCalendar(tasks) {
+    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    document.getElementById('dashCalMonthLabel').textContent = `${monthNames[dashCalMonth]} ${dashCalYear}`;
+
+    const grid = document.getElementById('dashCalGrid');
+    const headers = Array.from(grid.querySelectorAll('div')).slice(0, 7);
+    grid.innerHTML = '';
+    headers.forEach(h => grid.appendChild(h));
+
+    const firstDay = new Date(dashCalYear, dashCalMonth, 1).getDay();
+    const daysInMonth = new Date(dashCalYear, dashCalMonth + 1, 0).getDate();
+    const daysInPrev  = new Date(dashCalYear, dashCalMonth, 0).getDate();
+    const now = new Date();
+
+    // Fill prev
+    for (let i = firstDay - 1; i >= 0; i--) { grid.appendChild(makeDashCell(daysInPrev - i, true)); }
+    // Current
+    for (let d = 1; d <= daysInMonth; d++) {
+        const isToday = d === now.getDate() && dashCalMonth === now.getMonth() && dashCalYear === now.getFullYear();
+        grid.appendChild(makeDashCell(d, false, isToday, tasks));
+    }
+    // Next
+    const total = firstDay + daysInMonth;
+    const trailing = total % 7 === 0 ? 0 : 7 - (total % 7);
+    for (let d = 1; d <= trailing; d++) { grid.appendChild(makeDashCell(d, true)); }
+}
+
+function makeDashCell(day, otherMonth, isToday, tasks = []) {
+    const cell = document.createElement('div');
+    cell.style.cssText = `background:var(--color-surface); min-height:100px; min-width:0; padding:8px; border:0.5px solid var(--color-border); ${otherMonth ? 'opacity:0.4; background:var(--color-surface-2);' : ''} ${isToday ? 'background:rgba(99,102,241,0.05);' : ''}`;
+
+    const dateNum = document.createElement('div');
+    dateNum.style.cssText = `width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; color:var(--color-text); margin-bottom:4px; ${isToday ? 'background:var(--color-primary); color:white;' : ''}`;
+    dateNum.textContent = day;
+    cell.appendChild(dateNum);
+
+    if (!otherMonth) {
+        const dayTasks = tasks.filter(t => {
+            if (!t.dueDate) return false;
+            const d = new Date(t.dueDate);
+            return d.getFullYear() === dashCalYear && d.getMonth() === dashCalMonth && d.getDate() === day;
+        });
+
+        dayTasks.slice(0, 3).forEach(t => {
+            const ev = document.createElement('div');
+            const p = priorityClass(t.priority);
+            const color = p === 'high' ? '#ef4444' : p === 'medium' ? '#f59e0b' : '#10b981';
+            ev.style.cssText = `font-size:0.65rem; font-weight:600; padding:2px 6px; border-radius:4px; margin-bottom:2px; cursor:pointer; background:${color}22; color:${color}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;`;
+            ev.textContent = t.title;
+            ev.onclick = (e) => { e.stopPropagation(); openTaskModal(t.id); };
+            cell.appendChild(ev);
+        });
+        if (dayTasks.length > 3) {
+            const more = document.createElement('div');
+            more.style.cssText = 'font-size:0.65rem; color:var(--color-text-subtle); padding:1px 4px;';
+            more.textContent = `+${dayTasks.length - 3} more`;
+            cell.appendChild(more);
+        }
+    }
+    return cell;
+}
+
+function changeDashCalMonth(dir) {
+    dashCalMonth += dir;
+    if (dashCalMonth < 0) { dashCalMonth = 11; dashCalYear--; }
+    if (dashCalMonth > 11) { dashCalMonth = 0; dashCalYear++; }
+    refreshViews();
+}
+function resetDashCal() {
+    const now = new Date(); dashCalYear = now.getFullYear(); dashCalMonth = now.getMonth();
+    refreshViews();
+}
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// DRAG & DROP
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+function onDragStart(event, taskId) {
+    draggingId = taskId;
+    event.dataTransfer.effectAllowed = 'move';
+    setTimeout(() => { const el = document.getElementById(`task-${taskId}`); if(el) el.classList.add('dragging'); }, 0);
+}
+
+function onDragEnd(event) {
+    if (draggingId) {
+        const el = document.getElementById(`task-${draggingId}`);
+        if (el) el.classList.remove('dragging');
+    }
+}
+
+function onDragOver(event) {
+    event.preventDefault();
+    event.currentTarget.classList.add('drag-over');
+}
+
+function onDragLeave(event) {
+    event.currentTarget.classList.remove('drag-over');
+}
+
+async function onDrop(event, newStatus) {
+    event.preventDefault();
+    event.currentTarget.classList.remove('drag-over');
+    if (!draggingId) return;
+
+    const task = allTasks.find(t => t.id === draggingId);
+    if (!task) return;
+    if (taskStatus(task) === newStatus) { draggingId = null; return; }
+
+    // Optimistic UI update
+    task.status = newStatus;
+    task.isCompleted = newStatus === 'done';
+    renderKanban(getFilteredTasks());
+    renderListView(getFilteredTasks());
+    updateDashboardCounters();
+
+    // API call
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Task/${draggingId}`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                title: task.title,
+                description: task.description,
+                isCompleted: newStatus === 'done',
+                status: newStatus,
+                priority: task.priority
+            })
+        });
+        if (!res.ok) showToast('Failed to update task status', 'error');
+        else showToast('Task moved! âœ“', 'success');
+    } catch(e) {
+        showToast('Connection error', 'error');
+    }
+    draggingId = null;
+}
+
+function getFilteredTasks() {
+    const priority = document.getElementById('filterPriority').value;
+    const status   = document.getElementById('filterStatus').value;
+    let filtered = allTasks;
+    if (priority) filtered = filtered.filter(t => (t.priority||'').toLowerCase() === priority.toLowerCase());
+    if (status)   filtered = filtered.filter(t => taskStatus(t) === status);
+    
+    // Always render calendar with filtered tasks
+    renderDashboardCalendar(filtered);
+    
+    return filtered;
+}
+
+function updateDashboardCounters() {
+    const completed   = allTasks.filter(t => taskStatus(t) === 'done').length;
+    const inprogress  = allTasks.filter(t => taskStatus(t) === 'inprogress').length;
+    document.getElementById('totalTaskCount').textContent  = allTasks.length;
+    document.getElementById('completedCount').textContent  = completed;
+    document.getElementById('inProgressCount').textContent = inprogress;
+}
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// MODALS
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+function openCreateTaskModal(defaultStatus) {
+    if (defaultStatus) document.getElementById('newTaskStatus').value = defaultStatus;
+    
+    // Set min date to today (Turkey Time UTC+3)
+    const localDate = new Date(new Date().getTime() + (3 * 60 * 60 * 1000));
+    document.getElementById('newTaskDue').min = localDate.toISOString().split('T')[0];
+    
+    openModal('createTaskModal');
+}
+
+window.openTaskModal = function(id) {
+    const task = allTasks.find(t => t.id === id);
+    if (!task) return;
+
+    document.getElementById('modalTaskId').value   = id;
+    document.getElementById('taskModalTitle').textContent = task.title;
+    document.getElementById('taskModalDesc').textContent  = task.description || 'No description provided.';
+
+    const pClass = priorityClass(task.priority || 'medium');
+    const pbEl = document.getElementById('taskModalPriority');
+    pbEl.className = `priority-badge ${pClass}`;
+    pbEl.textContent = task.priority || 'Medium';
+
+    document.getElementById('taskStatusSelect').value = taskStatus(task);
+    document.getElementById('taskModalAssignee').value = task.assignedUserId || '';
+
+    const canEdit = task.myRole === 1 || task.myRole === 2 || task.myRole === 3 || 
+                    String(task.myRole).toUpperCase() === 'ADMIN' || 
+                    String(task.myRole).toUpperCase() === 'MANAGER' || 
+                    String(task.myRole).toUpperCase() === 'MEMBER';
+
+    document.getElementById('taskStatusSelect').disabled = !canEdit;
+    document.getElementById('taskModalAssignee').disabled = !canEdit;
+    document.getElementById('newCommentInput').disabled = !canEdit;
+
+    const btnSend = document.querySelector('button[onclick="window.addComment()"]');
+    if(btnSend) btnSend.disabled = !canEdit;
+
+    const canDelete = task.myRole === 1 || task.myRole === 2 || String(task.myRole).toUpperCase() === 'ADMIN' || String(task.myRole).toUpperCase() === 'MANAGER';
+    document.getElementById('taskModalDeleteBtnContainer').style.display = canDelete ? 'block' : 'none';
+
+    loadComments(id);
+    openModal('taskDetailModal');
+};
+
+async function createTask() {
+    const title = document.getElementById('newTaskTitle').value.trim();
+    if (!title) { showToast('Please enter a task title', 'error'); return; }
+
+    const projectId = document.getElementById('newTaskProject').value;
+    if (!projectId) { showToast('Please select a project', 'error'); return; }
+
+    const payload = {
+        title,
+        description: document.getElementById('newTaskDesc').value,
+        projectId:   parseInt(projectId),
+        priority:    document.getElementById('newTaskPriority').value,
+        status:      document.getElementById('newTaskStatus').value,
+        dueDate:     document.getElementById('newTaskDue').value || null,
+        assignedUserId: document.getElementById('newTaskAssignee').value ? parseInt(document.getElementById('newTaskAssignee').value) : null
+    };
+
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Task`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            closeModal('createTaskModal');
+            document.getElementById('newTaskTitle').value = '';
+            document.getElementById('newTaskDesc').value  = '';
+            showToast('Task created! âœ“', 'success');
+            await loadDashboardData();
+        } else {
+            const err = await res.text();
+            showToast('Failed to create task: ' + err, 'error');
+        }
+    } catch(e) {
+        showToast('Connection error', 'error');
+    }
+}
+
+window.updateTaskStatus = async function() {
+    const id     = document.getElementById('modalTaskId').value;
+    const newSts = document.getElementById('taskStatusSelect').value;
+    const task   = allTasks.find(t => t.id == id);
+    if (!task) return;
+
+    task.status = newSts;
+    task.isCompleted = newSts === 'done';
+    renderKanban(getFilteredTasks());
+    renderListView(getFilteredTasks());
+    updateDashboardCounters();
+
+    try {
+        await fetch(`${window.API_BASE_URL}/api/Task/${id}`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title: task.title, description: task.description, isCompleted: task.isCompleted, status: newSts, priority: task.priority, dueDate: task.dueDate, assignedUserId: task.assignedUserId })
+        });
+        showToast('Status updated! âœ“', 'success');
+    } catch(e) { showToast('Connection error', 'error'); }
+};
+
+window.updateTaskAssignee = async function() {
+    const id = document.getElementById('modalTaskId').value;
+    const newAssignee = document.getElementById('taskModalAssignee').value;
+    const task = allTasks.find(t => t.id == id);
+    if (!task) return;
+
+    task.assignedUserId = newAssignee ? parseInt(newAssignee) : null;
+    renderKanban(getFilteredTasks());
+    renderListView(getFilteredTasks());
+
+    try {
+        const payload = { userId: task.assignedUserId };
+        await fetch(`${window.API_BASE_URL}/api/Task/${id}/assign`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        showToast('Assignee updated! âœ“', 'success');
+    } catch(e) { showToast('Connection error', 'error'); }
+};
+
+async function deleteTask(id) {
+    const result = await Swal.fire({
+        title: 'Delete Task?',
+        text: 'This action cannot be undone.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Delete',
+        cancelButtonText: 'Cancel',
+        background: 'var(--color-surface)',
+        color: 'var(--color-text)'
+    });
+    if (!result.isConfirmed) return;
+
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Task/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+            closeModal('taskDetailModal');
+            showToast('Task deleted', 'info');
+            await loadDashboardData();
+        } else { showToast('Failed to delete task', 'error'); }
+    } catch(e) { showToast('Connection error', 'error'); }
+}
+
+// â”€â”€ Delete Project â”€â”€
+window.deleteProject = async function(id) {
+    const result = await Swal.fire({
+        title: 'Delete Project?',
+        text: 'All tasks inside will also be deleted.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Delete Project',
+        cancelButtonText: 'Cancel'
+    });
+    if (!result.isConfirmed) return;
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Project/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) { showToast('Project deleted', 'info'); await loadDashboardData(); }
+        else showToast('Failed to delete project', 'error');
+    } catch(e) { showToast('Connection error', 'error'); }
+};
+
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+// COMMENTS
+// â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+window.loadComments = async function(taskId) {
+    const container = document.getElementById('commentsList');
+    container.innerHTML = '<div style="text-align:center;padding:16px;color:var(--color-text-muted);font-size:0.8rem;"><i class="bi bi-arrow-repeat"></i> Loadingâ€¦</div>';
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Comment/task/${taskId}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) { container.innerHTML = '<div style="color:var(--color-danger);font-size:0.8rem;text-align:center;">Could not load comments.</div>'; return; }
+        const data = await res.json();
+        const comments = Array.isArray(data) ? data : (data.$values || []);
+        if (!comments.length) {
+            container.innerHTML = `<div style="text-align:center;padding:16px;color:var(--color-text-subtle);font-size:0.8rem;">
+                <i class="bi bi-chat-square-dots" style="font-size:1.5rem;display:block;margin-bottom:4px;"></i>
+                No comments yet. Be the first!
+            </div>`;
+            return;
+        }
+        container.innerHTML = comments.map(c => {
+            const userName = (c.user && c.user.email) ? c.user.email.split('@@')[0] : 'User';
+            const dateStr  = new Date(c.createdAt).toLocaleString('tr-TR');
+            return `
+            <div style="background:var(--color-surface-2);border-radius:var(--radius-md);padding:10px 12px;margin-bottom:8px;border:1px solid var(--color-border);">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                    <strong style="font-size:0.78rem;color:var(--color-primary);">
+                        <i class="bi bi-person-circle"></i> ${escHtml(userName)}
+                    </strong>
+                    <span style="font-size:0.68rem;color:var(--color-text-subtle);">${dateStr}</span>
+                </div>
+                <div style="font-size:0.825rem;color:var(--color-text);">${escHtml(c.content)}</div>
+            </div>`;
+        }).join('');
+    } catch(e) {
+        container.innerHTML = '<div style="color:var(--color-danger);font-size:0.8rem;text-align:center;">Connection error.</div>';
+    }
+};
+
+window.addComment = async function() {
+    const taskId  = document.getElementById('modalTaskId').value;
+    const input   = document.getElementById('newCommentInput');
+    const content = input.value.trim();
+    if (!content) return;
+    try {
+        const res = await fetch(`${window.API_BASE_URL}/api/Comment/task/${taskId}`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ content })
+        });
+        if (res.ok) { input.value = ''; loadComments(taskId); }
+        else showToast('Failed to post comment', 'error');
+    } catch(e) { showToast('Connection error', 'error'); }
+};
+</script>
+}

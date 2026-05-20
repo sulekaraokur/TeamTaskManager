@@ -65,7 +65,12 @@ if (!token) window.location.href = '/';
 
 const projectKey = (window.location.pathname.split('/').pop() || '').trim();
 
-function roleLabel(v) { return v === 1 ? 'ADMIN' : v === 2 ? 'MANAGER' : 'MEMBER'; }
+function roleLabel(v) { 
+    if (v === 1) return 'ADMIN';
+    if (v === 2) return 'MANAGER';
+    if (v === 3) return 'MEMBER';
+    return 'VIEW ONLY';
+}
 function escHtml(s){ if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
 document.addEventListener('DOMContentLoaded', loadProject);
@@ -75,7 +80,7 @@ async function loadProject() {
     const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, {
       headers: { 'Authorization': `Bearer ${token}` }
     });
-    if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+    if (!res.ok) { if (res.status === 401) { localStorage.removeItem('token'); window.location.href = '/'; } return; }
     const p = await res.json();
 
     document.getElementById('projName').textContent = p.name || 'Project';

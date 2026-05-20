@@ -166,7 +166,6 @@
             <div class="kanban-cards" id="cards-done"></div>
         </div>
     </div>
-</div>
 
 <!-- ═══════════════════════════════════════════════
      LIST VIEW (hidden by default)
@@ -390,7 +389,7 @@ async function loadDashboardData() {
         const res = await fetch(`${window.API_BASE_URL}/api/Project`, {
             headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
         });
-        if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+        if (!res.ok) { if (res.status === 401) { localStorage.removeItem('token'); window.location.href = '/'; } return; }
         const data = await res.json();
         allProjects = Array.isArray(data) ? data : (data.$values || []);
 
@@ -418,11 +417,7 @@ async function loadDashboardData() {
         });
 
         // Stats
-        const completed   = allTasks.filter(t => taskStatus(t) === 'done').length;
-        const inprogress  = allTasks.filter(t => taskStatus(t) === 'inprogress').length;
-        document.getElementById('totalTaskCount').textContent  = allTasks.length;
-        document.getElementById('completedCount').textContent  = completed;
-        document.getElementById('inProgressCount').textContent = inprogress;
+        updateDashboardCounters();
 
         // Populate selectors
         populateProjectSelector();
@@ -475,7 +470,13 @@ function populateCreateTaskDropdown() {
     const sel = document.getElementById('newTaskProject');
     sel.innerHTML = '';
     allProjects.forEach(p => {
-        sel.innerHTML += `<option value="${p.id}">${escHtml(p.name||p.title)}</option>`;
+        const canEdit = p.myRole === 1 || p.myRole === 2 || p.myRole === 3 || 
+                        String(p.myRole).toUpperCase() === 'ADMIN' || 
+                        String(p.myRole).toUpperCase() === 'MANAGER' || 
+                        String(p.myRole).toUpperCase() === 'MEMBER';
+        if (canEdit) {
+            sel.innerHTML += `<option value="${p.id}">${escHtml(p.name||p.title)}</option>`;
+        }
     });
 }
 
@@ -499,11 +500,26 @@ function onProjectChange() {
     else url.searchParams.delete('project');
     window.history.pushState({}, '', url);
 
-    // Update Topbar
+    // Update Topbar and Buttons
     const titleNode = document.querySelector('.topbar-title span');
-    if (titleNode) {
+    const createBtn = document.getElementById('createTaskBtn');
+    
+    if (pid) {
         const proj = allProjects.find(p => String(p.id) === String(pid));
-        titleNode.textContent = proj ? (proj.name || proj.title) : 'Dashboard';
+        if (titleNode) titleNode.textContent = proj ? (proj.name || proj.title) : 'Dashboard';
+        
+        if (proj) {
+            const canEdit = proj.myRole === 1 || proj.myRole === 2 || proj.myRole === 3 || 
+                            String(proj.myRole).toUpperCase() === 'ADMIN' || 
+                            String(proj.myRole).toUpperCase() === 'MANAGER' || 
+                            String(proj.myRole).toUpperCase() === 'MEMBER';
+            if (createBtn) createBtn.style.display = canEdit ? 'inline-block' : 'none';
+            document.querySelectorAll('.kanban-add-card').forEach(b => b.style.display = canEdit ? '' : 'none');
+        }
+    } else {
+        if (titleNode) titleNode.textContent = 'Dashboard';
+        if (createBtn) createBtn.style.display = 'inline-block';
+        document.querySelectorAll('.kanban-add-card').forEach(b => b.style.display = '');
     }
 
     refreshViews();
@@ -561,12 +577,18 @@ function buildTaskCard(t, idx) {
     ).join('');
 
     const assigneeName = getUserName(t.assignedUserId);
+    
+    // Check if user has permission to drag/edit (must not be View Only)
+    const canEdit = t.myRole === 1 || t.myRole === 2 || t.myRole === 3 || 
+                    String(t.myRole).toUpperCase() === 'ADMIN' || 
+                    String(t.myRole).toUpperCase() === 'MANAGER' || 
+                    String(t.myRole).toUpperCase() === 'MEMBER';
 
     return `
     <div class="task-card" id="task-${t.id}"
-         draggable="true"
-         ondragstart="onDragStart(event, ${t.id})"
-         ondragend="onDragEnd(event)"
+         draggable="${canEdit ? 'true' : 'false'}"
+         ondragstart="${canEdit ? `onDragStart(event, ${t.id})` : ''}"
+         ondragend="${canEdit ? 'onDragEnd(event)' : ''}"
          onclick="openTaskModal(${t.id})">
         <div class="task-priority-bar priority-${pClass}"></div>
         <div class="task-card-content">
@@ -651,7 +673,7 @@ function switchView(view) {
     const list   = document.getElementById('listView');
     const cal    = document.getElementById('calendarView');
     
-    if (kanban) kanban.style.display = view === 'kanban'   ? 'flex' : 'none';
+    if (kanban) kanban.style.display = view === 'kanban'   ? 'grid' : 'none';
     if (list)   list.style.display   = view === 'list'     ? 'block' : 'none';
     if (cal)    cal.style.display    = view === 'calendar' ? 'block' : 'none';
 
@@ -694,7 +716,7 @@ function renderDashboardCalendar(tasks) {
 
 function makeDashCell(day, otherMonth, isToday, tasks = []) {
     const cell = document.createElement('div');
-    cell.style.cssText = `background:var(--color-surface); min-height:100px; padding:8px; border:0.5px solid var(--color-border); ${otherMonth ? 'opacity:0.4; background:var(--color-surface-2);' : ''} ${isToday ? 'background:rgba(99,102,241,0.05);' : ''}`;
+    cell.style.cssText = `background:var(--color-surface); min-height:100px; min-width:0; padding:8px; border:0.5px solid var(--color-border); ${otherMonth ? 'opacity:0.4; background:var(--color-surface-2);' : ''} ${isToday ? 'background:rgba(99,102,241,0.05);' : ''}`;
 
     const dateNum = document.createElement('div');
     dateNum.style.cssText = `width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:0.75rem; font-weight:700; color:var(--color-text); margin-bottom:4px; ${isToday ? 'background:var(--color-primary); color:white;' : ''}`;
@@ -777,6 +799,7 @@ async function onDrop(event, newStatus) {
     task.isCompleted = newStatus === 'done';
     renderKanban(getFilteredTasks());
     renderListView(getFilteredTasks());
+    updateDashboardCounters();
 
     // API call
     try {
@@ -810,6 +833,14 @@ function getFilteredTasks() {
     return filtered;
 }
 
+function updateDashboardCounters() {
+    const completed   = allTasks.filter(t => taskStatus(t) === 'done').length;
+    const inprogress  = allTasks.filter(t => taskStatus(t) === 'inprogress').length;
+    document.getElementById('totalTaskCount').textContent  = allTasks.length;
+    document.getElementById('completedCount').textContent  = completed;
+    document.getElementById('inProgressCount').textContent = inprogress;
+}
+
 // ══════════════════════════════════════
 // MODALS
 // ══════════════════════════════════════
@@ -822,6 +853,11 @@ document.querySelectorAll('.modal-overlay').forEach(m => {
 
 function openCreateTaskModal(defaultStatus) {
     if (defaultStatus) document.getElementById('newTaskStatus').value = defaultStatus;
+    
+    // Set min date to today (Turkey Time UTC+3)
+    const localDate = new Date(new Date().getTime() + (3 * 60 * 60 * 1000));
+    document.getElementById('newTaskDue').min = localDate.toISOString().split('T')[0];
+    
     openModal('createTaskModal');
 }
 
@@ -840,6 +876,18 @@ window.openTaskModal = function(id) {
 
     document.getElementById('taskStatusSelect').value = taskStatus(task);
     document.getElementById('taskModalAssignee').value = task.assignedUserId || '';
+
+    const canEdit = task.myRole === 1 || task.myRole === 2 || task.myRole === 3 || 
+                    String(task.myRole).toUpperCase() === 'ADMIN' || 
+                    String(task.myRole).toUpperCase() === 'MANAGER' || 
+                    String(task.myRole).toUpperCase() === 'MEMBER';
+
+    document.getElementById('taskStatusSelect').disabled = !canEdit;
+    document.getElementById('taskModalAssignee').disabled = !canEdit;
+    document.getElementById('newCommentInput').disabled = !canEdit;
+
+    const btnSend = document.querySelector('button[onclick="window.addComment()"]');
+    if(btnSend) btnSend.disabled = !canEdit;
 
     const canDelete = task.myRole === 1 || task.myRole === 2 || String(task.myRole).toUpperCase() === 'ADMIN' || String(task.myRole).toUpperCase() === 'MANAGER';
     document.getElementById('taskModalDeleteBtnContainer').style.display = canDelete ? 'block' : 'none';
@@ -896,6 +944,7 @@ window.updateTaskStatus = async function() {
     task.isCompleted = newSts === 'done';
     renderKanban(getFilteredTasks());
     renderListView(getFilteredTasks());
+    updateDashboardCounters();
 
     try {
         await fetch(`${window.API_BASE_URL}/api/Task/${id}`, {

@@ -114,8 +114,8 @@
 
 <div class="page-header">
     <div class="page-header-left fade-in-up">
-        <h1>Settings</h1>
-        <p>Manage your account, notifications, and preferences.</p>
+        <h1 data-i18n="settings">Settings</h1>
+        <p data-i18n="settingsDesc">Manage your account, notifications, and preferences.</p>
     </div>
 </div>
 
@@ -123,21 +123,21 @@
 
     <!-- Nav -->
     <nav class="settings-nav">
-        <button class="settings-nav-item active" onclick="switchSection('profile', this)">
-            <i class="bi bi-person-circle"></i> Profile
+        <button class="settings-nav-item" onclick="switchSection('profile', this)">
+            <i class="bi bi-person-circle"></i> <span data-i18n="profile">Profile</span>
         </button>
         <button class="settings-nav-item" onclick="switchSection('password', this)">
-            <i class="bi bi-shield-lock"></i> Password
+            <i class="bi bi-shield-lock"></i> <span data-i18n="password">Password</span>
         </button>
         <button class="settings-nav-item" onclick="switchSection('notifications', this)">
-            <i class="bi bi-bell"></i> Notifications
+            <i class="bi bi-bell"></i> <span data-i18n="notifications">Notifications</span>
         </button>
         <button class="settings-nav-item" onclick="switchSection('appearance', this)">
-            <i class="bi bi-palette"></i> Appearance
+            <i class="bi bi-palette"></i> <span data-i18n="appearance">Appearance</span>
         </button>
         <div style="border-top:1px solid var(--color-border);margin:8px 0;"></div>
         <button class="settings-nav-item" onclick="logout()" style="color:var(--color-danger);">
-            <i class="bi bi-box-arrow-right"></i> Sign Out
+            <i class="bi bi-box-arrow-right"></i> <span data-i18n="signOut">Sign Out</span>
         </button>
     </nav>
 
@@ -145,11 +145,11 @@
     <div>
 
         <!-- Profile Section -->
-        <div class="settings-section active" id="section-profile">
+        <div class="settings-section" id="section-profile">
             <div class="settings-card fade-in-up">
                 <div class="settings-card-header">
                     <i class="bi bi-person-circle"></i>
-                    <h3>Profile Information</h3>
+                    <h3 data-i18n="profileInfo">Profile Information</h3>
                 </div>
                 <div class="settings-card-body">
                     <div class="avatar-upload">
@@ -160,20 +160,20 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Email Address</label>
-                        <input type="email" id="profileEmail" class="form-control" placeholder="you@@example.com" readonly style="opacity:0.7;cursor:not-allowed;">
+                        <label class="form-label" data-i18n="emailAddress">Email Address</label>
+                        <input type="email" id="profileEmail" class="form-control" placeholder="you@example.com" readonly style="opacity:0.7;cursor:not-allowed;">
                         <div style="font-size:0.72rem;color:var(--color-text-subtle);margin-top:4px;">Email cannot be changed after registration.</div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Display Name</label>
+                        <label class="form-label" data-i18n="displayName">Display Name</label>
                         <input type="text" id="profileName" class="form-control" placeholder="Your name">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Role / Title</label>
+                        <label class="form-label" data-i18n="roleTitle">Role / Title</label>
                         <input type="text" id="profileRole" class="form-control" placeholder="e.g. Senior Developer">
                     </div>
                     <button class="btn btn-primary" onclick="saveProfile()">
-                        <i class="bi bi-check2"></i> Save Changes
+                        <i class="bi bi-check2"></i> <span data-i18n="saveChanges">Save Changes</span>
                     </button>
                 </div>
             </div>
@@ -184,11 +184,11 @@
             <div class="settings-card fade-in-up">
                 <div class="settings-card-header">
                     <i class="bi bi-shield-lock"></i>
-                    <h3>Change Password</h3>
+                    <h3 data-i18n="changePassword">Change Password</h3>
                 </div>
                 <div class="settings-card-body">
                     <div class="form-group">
-                        <label class="form-label">Current Password</label>
+                        <label class="form-label" data-i18n="currentPassword">Current Password</label>
                         <div style="position:relative;">
                             <input type="password" id="currentPassword" class="form-control" placeholder="Enter current password">
                             <button type="button" class="toggle-password" onclick="togglePwd('currentPassword', this)" tabindex="-1">
@@ -197,7 +197,7 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">New Password</label>
+                        <label class="form-label" data-i18n="newPassword">New Password</label>
                         <div style="position:relative;">
                             <input type="password" id="newPassword" class="form-control" placeholder="Min. 8 characters">
                             <button type="button" class="toggle-password" onclick="togglePwd('newPassword', this)" tabindex="-1">
@@ -206,7 +206,7 @@
                         </div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Confirm New Password</label>
+                        <label class="form-label" data-i18n="confirmPassword">Confirm New Password</label>
                         <div style="position:relative;">
                             <input type="password" id="confirmPassword" class="form-control" placeholder="Repeat new password">
                             <button type="button" class="toggle-password" onclick="togglePwd('confirmPassword', this)" tabindex="-1">
@@ -225,7 +225,7 @@
                     </div>
 
                     <button class="btn btn-primary" onclick="updatePassword()">
-                        <i class="bi bi-key"></i> Update Password
+                        <i class="bi bi-key"></i> <span data-i18n="updatePassword">Update Password</span>
                     </button>
                 </div>
             </div>
@@ -236,13 +236,13 @@
             <div class="settings-card fade-in-up">
                 <div class="settings-card-header">
                     <i class="bi bi-bell"></i>
-                    <h3>Notification Preferences</h3>
+                    <h3 data-i18n="notifPrefs">Notification Preferences</h3>
                 </div>
                 <div class="settings-card-body">
                     <div class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Task Assignments</h4>
-                            <p>Notify when a task is assigned to you</p>
+                            <h4 data-i18n="notifTaskAssign">Task Assignments</h4>
+                            <p data-i18n="notifTaskAssignDesc">Notify when a task is assigned to you</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="notif-assignments" checked onchange="saveNotifSettings()">
@@ -251,8 +251,8 @@
                     </div>
                     <div class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Due Date Reminders</h4>
-                            <p>Alert 24 hours before task deadlines</p>
+                            <h4 data-i18n="notifDue">Due Date Reminders</h4>
+                            <p data-i18n="notifDueDesc">Alert 24 hours before task deadlines</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="notif-due" checked onchange="saveNotifSettings()">
@@ -261,8 +261,8 @@
                     </div>
                     <div class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Comments</h4>
-                            <p>Notify when someone comments on your tasks</p>
+                            <h4 data-i18n="notifComments">Comments</h4>
+                            <p data-i18n="notifCommentsDesc">Notify when someone comments on your tasks</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="notif-comments" checked onchange="saveNotifSettings()">
@@ -271,8 +271,8 @@
                     </div>
                     <div class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Project Updates</h4>
-                            <p>Get updates when project status changes</p>
+                            <h4 data-i18n="notifProjects">Project Updates</h4>
+                            <p data-i18n="notifProjectsDesc">Get updates when project status changes</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="notif-projects" onchange="saveNotifSettings()">
@@ -281,8 +281,8 @@
                     </div>
                     <div class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Weekly Digest</h4>
-                            <p>Summary email of your week's activity</p>
+                            <h4 data-i18n="notifDigest">Weekly Digest</h4>
+                            <p data-i18n="notifDigestDesc">Summary email of your week's activity</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="notif-digest" onchange="saveNotifSettings()">
@@ -298,11 +298,11 @@
             <div class="settings-card fade-in-up">
                 <div class="settings-card-header">
                     <i class="bi bi-palette"></i>
-                    <h3>Appearance</h3>
+                    <h3 data-i18n="appearance">Appearance</h3>
                 </div>
                 <div class="settings-card-body">
                     <div class="form-group">
-                        <label class="form-label">Theme</label>
+                        <label class="form-label" data-i18n="theme">Theme</label>
                         <div class="theme-options">
                             <div class="theme-opt" id="themeLight" onclick="setTheme('light', this)">
                                 <i class="bi bi-sun-fill" style="color:#f59e0b;"></i> Light
@@ -317,7 +317,7 @@
                     </div>
 
                     <div class="form-group" style="margin-top:24px;">
-                        <label class="form-label">Accent Color</label>
+                        <label class="form-label" data-i18n="accentColor">Accent Color</label>
                         <div style="display:flex;gap:10px;flex-wrap:wrap;">
                             <div class="accent-swatch" data-accent="#6366f1" style="width:32px;height:32px;border-radius:50%;background:#6366f1;cursor:pointer;border:3px solid #6366f1;outline:2px solid white;transition:all .15s;" onclick="setAccent('#6366f1',this)"></div>
                             <div class="accent-swatch" data-accent="#3b82f6" style="width:32px;height:32px;border-radius:50%;background:#3b82f6;cursor:pointer;border:3px solid transparent;transition:all .15s;" onclick="setAccent('#3b82f6',this)"></div>
@@ -330,8 +330,8 @@
 
                     <div style="margin-top:24px;" class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Compact Mode</h4>
-                            <p>Reduces spacing for more content per screen</p>
+                            <h4 data-i18n="compactMode">Compact Mode</h4>
+                            <p data-i18n="compactModeDesc">Reduces spacing for more content per screen</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="compactMode" onchange="toggleCompact(this)">
@@ -341,8 +341,8 @@
 
                     <div class="setting-row">
                         <div class="setting-row-info">
-                            <h4>Animations</h4>
-                            <p>Enable smooth interface transitions</p>
+                            <h4 data-i18n="animations">Animations</h4>
+                            <p data-i18n="animationsDesc">Enable smooth interface transitions</p>
                         </div>
                         <label class="toggle-switch">
                             <input type="checkbox" id="animations" checked>
@@ -355,7 +355,7 @@
             <div class="settings-card">
                 <div class="settings-card-header">
                     <i class="bi bi-info-circle"></i>
-                    <h3>About TeamTaskManager</h3>
+                    <h3 data-i18n="aboutTTM">About TeamTaskManager</h3>
                 </div>
                 <div class="settings-card-body">
                     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -410,15 +410,47 @@ function initSettings() {
         if (el && notifs[k] !== undefined) el.checked = notifs[k];
     });
 
+    // Load compact mode
+    const compactEl = document.getElementById('compactMode');
+    if (compactEl) compactEl.checked = (localStorage.getItem('ttm_compact') === 'true');
+
+    // Load accent color
+    const accent = localStorage.getItem('ttm_accent');
+    if (accent) {
+        document.querySelectorAll('.accent-swatch').forEach(s => {
+            if (s.getAttribute('data-accent') === accent) {
+                s.style.border = `3px solid ${accent}`;
+                s.style.outline = '2px solid white';
+            } else {
+                s.style.border = '3px solid transparent';
+                s.style.outline = 'none';
+            }
+        });
+    }
+
     // Password strength
     document.getElementById('newPassword').addEventListener('input', checkStrength);
+
+    // Restore active section
+    const activeSection = localStorage.getItem('ttm_active_section') || 'profile';
+    switchSection(activeSection);
 }
 
 function switchSection(id, btn) {
     document.querySelectorAll('.settings-section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.settings-nav-item').forEach(b => b.classList.remove('active'));
-    document.getElementById(`section-${id}`).classList.add('active');
-    btn.classList.add('active');
+    
+    const sectionEl = document.getElementById(`section-${id}`);
+    if (sectionEl) sectionEl.classList.add('active');
+
+    if (btn) {
+        btn.classList.add('active');
+    } else {
+        const targetBtn = document.querySelector(`button[onclick*="switchSection('${id}'"]`);
+        if (targetBtn) targetBtn.classList.add('active');
+    }
+    
+    localStorage.setItem('ttm_active_section', id);
 }
 
 function saveProfile() {

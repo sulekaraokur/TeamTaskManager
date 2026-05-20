@@ -44,7 +44,7 @@ public class TokenService : ITokenService
         var tokenDescriptor = new SecurityTokenDescriptor
         {
             Subject = new ClaimsIdentity(claims),
-            Expires = DateTime.Now.AddDays(7), // Bu anahtar 7 gün boyunca geçerli olacak
+            Expires = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime().AddDays(7), // Bu anahtar 7 gün boyunca geçerli olacak
             SigningCredentials = creds,
             Issuer = _config["Jwt:Issuer"],
             Audience = _config["Jwt:Audience"]
@@ -61,4 +61,5 @@ public class TokenService : ITokenService
     } 
  
  }
+
 

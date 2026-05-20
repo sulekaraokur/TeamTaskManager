@@ -4,8 +4,9 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="TeamTaskManager - Ekibinizle projeleri ve görevleri yönetin." />
-    <title>@ViewData["Title"] — TeamTaskManager</title>
+    <meta name="description" content="TeamTaskManager - Ekibinizle projeleri ve gÃ¶revleri yÃ¶netin." />
+    <title>TeamTaskManager</title>
+    <link rel="icon" type="image/x-icon" href="~/favicon.ico" />
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,6 +27,32 @@
     <script>
         window.API_BASE_URL = '@Configuration["ApiSettings:BaseUrl"]';
     </script>
+
+    <!-- Apply User Settings (Theme, Accent, Compact) -->
+    <script>
+        try {
+            const theme = localStorage.getItem('ttm_theme') || 'light';
+            if (theme === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            } else if (theme === 'system') {
+                const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+                document.documentElement.setAttribute('data-theme', prefersDark ? 'dark' : 'light');
+            } else {
+                document.documentElement.setAttribute('data-theme', 'light');
+            }
+
+            const accent = localStorage.getItem('ttm_accent');
+            if (accent) {
+                document.documentElement.style.setProperty('--color-primary', accent);
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                if (localStorage.getItem('ttm_compact') === 'true') {
+                    document.body.classList.add('compact');
+                }
+            });
+        } catch(e) {}
+    </script>
 </head>
 <body>
 
@@ -42,15 +69,15 @@
 @if (!isAuthPage)
 {
 <div class="app-shell">
-    <!-- ═══════════════════════════════════
+    <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
          SIDEBAR
-    ════════════════════════════════════ -->
+    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
     <aside class="sidebar" id="sidebar">
         <!-- Logo -->
         <div class="sidebar-logo">
-            <div class="logo-text-full">
+            <a href="/Dashboard" class="logo-text-full" style="text-decoration:none;">
                 <span class="logo-primary">Team</span><span class="logo-secondary">TaskManager</span>
-            </div>
+            </a>
         </div>
 
         <!-- Project Switcher (shown inside project context) -->
@@ -68,7 +95,7 @@
                     Switch project
                 </div>
                 <div id="projectSwitcherList">
-                    <div style="padding:10px;color:var(--color-text-muted);font-size:0.85rem;">Loading…</div>
+                    <div style="padding:10px;color:var(--color-text-muted);font-size:0.85rem;">Loadingâ€¦</div>
                 </div>
                 <div class="dropdown-separator"></div>
                 <button class="dropdown-item" onclick="window.location.href='/Projects'">
@@ -142,7 +169,7 @@
                 <div class="sidebar-user-content" onclick="toggleDropdown('sidebarUserDropdown')" style="display:flex;align-items:center;gap:12px;width:100%;cursor:pointer;">
                     <div class="avatar av-1 user-avatar" id="sidebarAvatar">U</div>
                     <div class="user-info">
-                        <div class="user-name" id="sidebarUserName">Kullanıcı</div>
+                        <div class="user-name" id="sidebarUserName">KullanÄ±cÄ±</div>
                         <div class="user-role" data-i18n="teamMember">Team Member</div>
                     </div>
                     <i class="bi bi-three-dots-vertical" style="color:rgba(255,255,255,0.4);font-size:0.9rem;margin-left:auto;"></i>
@@ -160,9 +187,9 @@
         </div>
     </aside>
 
-    <!-- ═══════════════════════════════════
+    <!-- â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
          MAIN CONTENT
-    ════════════════════════════════════ -->
+    â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• -->
     <div class="main-content">
         <!-- Top Bar -->
         <header class="topbar">
@@ -188,7 +215,7 @@
             <div id="projectContextBar" style="display:none; flex:1; padding-left: 16px; min-width: 0;">
                 <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                     <div id="projectBreadcrumb" style="font-size:0.8rem;color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                        Projects / …
+                        Projects / â€¦
                     </div>
                     <span id="projectRoleBadge" class="role-badge role-member" style="margin-left:auto;">MEMBER</span>
                 </div>
@@ -205,8 +232,8 @@
                         <span id="currentLangLabel" style="font-size:0.65rem;font-weight:700;margin-left:4px;">EN</span>
                     </button>
                     <div class="dropdown-menu">
-                        <button class="dropdown-item" onclick="setLanguage('en')">🇺🇸 English</button>
-                        <button class="dropdown-item" onclick="setLanguage('tr')">🇹🇷 Türkçe</button>
+                        <button class="dropdown-item" onclick="setLanguage('en')">ğŸ‡ºğŸ‡¸ English</button>
+                        <button class="dropdown-item" onclick="setLanguage('tr')">ğŸ‡¹ğŸ‡· TÃ¼rkÃ§e</button>
                     </div>
                 </div>
 
@@ -239,8 +266,8 @@
                     <div class="topbar-avatar" onclick="toggleDropdown('userDropdown')" id="topbarAvatar" title="Hesap">U</div>
                     <div class="dropdown-menu">
                         <div style="padding:8px 10px 8px;border-bottom:1px solid var(--color-border);margin-bottom:4px;">
-                            <div style="font-size:0.8rem;font-weight:600;color:var(--color-text)" id="dropdownUserName">Kullanıcı</div>
-                            <div style="font-size:0.7rem;color:var(--color-text-muted)" id="dropdownUserEmail">—</div>
+                            <div style="font-size:0.8rem;font-weight:600;color:var(--color-text)" id="dropdownUserName">KullanÄ±cÄ±</div>
+                            <div style="font-size:0.7rem;color:var(--color-text-muted)" id="dropdownUserEmail">â€”</div>
                         </div>
                         <button class="dropdown-item" onclick="window.location.href='/Dashboard'">
                             <i class="bi bi-grid-1x2"></i> <span data-i18n="dashboard">Dashboard</span>
@@ -282,12 +309,12 @@
 <script src="~/js/site.js" asp-append-version="true"></script>
 
 <script>
-    // ── Theme ──
+    // â”€â”€ Theme â”€â”€
     function toggleTheme() {
         const html = document.documentElement;
         const isDark = html.getAttribute('data-theme') === 'dark';
         html.setAttribute('data-theme', isDark ? 'light' : 'dark');
-        localStorage.setItem('theme', isDark ? 'light' : 'dark');
+        localStorage.setItem('ttm_theme', isDark ? 'light' : 'dark');
         updateThemeIcon(!isDark);
     }
 
@@ -298,15 +325,22 @@
         if (dropIcon) dropIcon.className = isDark ? 'bi bi-sun' : 'bi bi-moon';
     }
 
-    // Apply saved theme
-    const savedTheme = localStorage.getItem('theme') || 'light';
-    document.documentElement.setAttribute('data-theme', savedTheme);
-    updateThemeIcon(savedTheme === 'dark');
+    document.addEventListener('DOMContentLoaded', () => {
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        updateThemeIcon(isDark);
+    });
 
-    // ── Dropdown ──
+    // â”€â”€ Dropdown â”€â”€
     function toggleDropdown(id) {
         const el = document.getElementById(id);
+        const wasOpen = el.classList.contains('open');
         el.classList.toggle('open');
+        
+        if (!wasOpen && id === 'notifDropdown') {
+            if (typeof window.markAllNotificationsReadLocally === 'function') {
+                window.markAllNotificationsReadLocally();
+            }
+        }
     }
     document.addEventListener('click', (e) => {
         document.querySelectorAll('.dropdown.open').forEach(d => {
@@ -314,7 +348,7 @@
         });
     });
 
-    // ── Logout ──
+    // â”€â”€ Logout â”€â”€
     ['logoutDropdownBtn', 'sidebarLogoutBtn'].forEach(id => {
         document.getElementById(id)?.addEventListener('click', () => {
             localStorage.removeItem('token');
@@ -322,7 +356,7 @@
         });
     });
 
-    // ── Load user info from token ──
+    // â”€â”€ Load user info from token â”€â”€
     function loadUserInfo() {
         const token = localStorage.getItem('token');
         if (!token) return;
@@ -331,7 +365,7 @@
             const email = payload['http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress']
                        || payload['email']
                        || payload['sub']
-                       || 'Kullanıcı';
+                       || 'KullanÄ±cÄ±';
             const name = email.split('@@')[0];
             const initials = name.substring(0, 2).toUpperCase();
 
@@ -350,8 +384,18 @@
 
     document.addEventListener('DOMContentLoaded', loadUserInfo);
 
-    function roleLabel(v) { return v === 1 ? 'ADMIN' : v === 2 ? 'MANAGER' : 'MEMBER'; }
-    function roleClass(v) { return v === 1 ? 'role-admin' : v === 2 ? 'role-manager' : 'role-member'; }
+    function roleLabel(v) { 
+        if (v === 1) return 'ADMIN';
+        if (v === 2) return 'MANAGER';
+        if (v === 3) return 'MEMBER';
+        return 'VIEW ONLY';
+    }
+    function roleClass(v) { 
+        if (v === 1) return 'role-admin';
+        if (v === 2) return 'role-manager';
+        if (v === 3) return 'role-member';
+        return 'role-member'; // Fallback style
+    }
     function escHtml(s) { if(!s) return ''; return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
     async function initProjectShell() {
@@ -406,7 +450,12 @@
             document.getElementById('nav-proj-overview').href  = `/projects/${key}`;
             document.getElementById('nav-proj-members').href   = `/projects/${key}/members`;
             document.getElementById('nav-proj-settings').href  = `/projects/${key}/settings`;
-            document.getElementById('nav-proj-tasks').href     = pid ? `/Dashboard?project=${pid}` : '/Dashboard';
+            document.getElementById('nav-proj-tasks').href     = `/projects/${key}/tasks`;
+
+            // Hide settings tab for non-admins/managers
+            if (p.myRole !== 1 && p.myRole !== 2) {
+                document.getElementById('nav-proj-settings').style.display = 'none';
+            }
 
             // Active state
             const active = (href) => path === href.toLowerCase();
@@ -417,6 +466,7 @@
             // Context bar (breadcrumb + role)
             const section = path.endsWith('/members') ? 'Members'
                           : path.endsWith('/settings') ? 'Settings'
+                          : path.endsWith('/tasks') ? 'Tasks'
                           : 'Overview';
             document.getElementById('projectContextBar').style.display = 'block';
             document.getElementById('projectBreadcrumb').textContent = `Projects / ${p.name || 'Project'} / ${section}`;
@@ -429,7 +479,7 @@
 
     document.addEventListener('DOMContentLoaded', initProjectShell);
 
-    // ── Toast helper ──
+    // â”€â”€ Toast helper â”€â”€
     window.showToast = function(message, type = 'info') {
         const container = document.getElementById('toastContainer');
         if (!container) return;
@@ -441,13 +491,13 @@
         setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 3500);
     };
 
-    // ── Update sidebar badge ──
+    // â”€â”€ Update sidebar badge â”€â”€
     window.updateSidebarCount = function(count) {
         const el = document.getElementById('sidebarProjectCount');
         if (el) el.textContent = count;
     };
 
-    // ── Global Modal Helpers ──
+    // â”€â”€ Global Modal Helpers â”€â”€
     window.openModal = function(id) {
         document.getElementById(id)?.classList.add('open');
     };
@@ -455,7 +505,7 @@
         document.getElementById(id)?.classList.remove('open');
     };
 
-    // ── Sidebar Toggle ──
+    // â”€â”€ Sidebar Toggle â”€â”€
     function toggleSidebar() {
         const isCollapsed = document.body.classList.toggle('sidebar-collapsed');
         localStorage.setItem('sidebarCollapsed', isCollapsed);
@@ -484,24 +534,17 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show Toast
         window.showToast(notif.message, 'info');
 
-        // Show dot
-        const dot = document.getElementById('notifDot');
-        if (dot) dot.style.display = 'block';
-
-        // Add to list
-        const list = document.getElementById('notifList');
-        if (list) {
-            const empty = list.querySelector('.notif-empty');
-            if (empty) empty.remove();
-            
-            const div = document.createElement('div');
-            div.className = 'notif-item unread';
-            div.innerHTML = `
-                <div class="notif-title">${window.escHtml ? window.escHtml(notif.title) : notif.title}</div>
-                <div class="notif-message">${window.escHtml ? window.escHtml(notif.message) : notif.message}</div>
-                <div class="notif-time">${new Date(notif.createdAt).toLocaleTimeString()}</div>
-            `;
-            list.insertBefore(div, list.firstChild);
+        // Add to global notifications array
+        if (typeof window.notifications !== 'undefined') {
+            notif.isRead = false;
+            window.notifications.unshift(notif); // Add to beginning
+            if (typeof window.updateNotificationsUI === 'function') {
+                window.updateNotificationsUI();
+            }
+        } else {
+            // Fallback just in case
+            const dot = document.getElementById('notifDot');
+            if (dot) dot.style.display = 'block';
         }
     });
 

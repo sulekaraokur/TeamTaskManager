@@ -245,7 +245,7 @@ async function loadProjects() {
         const res = await fetch(`${window.API_BASE_URL}/api/Project`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (!res.ok) { if (res.status === 401) window.location.href = '/'; return; }
+        if (!res.ok) { if (res.status === 401) { localStorage.removeItem('token'); window.location.href = '/'; } return; }
         const data = await res.json();
         allProjects = Array.isArray(data) ? data : (data.$values || []);
         window.updateSidebarCount?.(allProjects.length);
@@ -324,8 +324,17 @@ function renderGrid(projects) {
         const color     = p.color || ACCENT_COLORS[i % ACCENT_COLORS.length];
         const date      = p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : '—';
         const initials  = (p.name||'P').substring(0,2).toUpperCase();
+        
         const isAdmin   = p.myRole === 1;
         const isManager = p.myRole === 2;
+        const isMember  = p.myRole === 3;
+        const isNone    = p.myRole === null || p.myRole === undefined;
+
+        let roleBadge = '';
+        if (isAdmin) roleBadge = `<span style="font-size:0.65rem; background:var(--color-primary); color:white; padding:2px 6px; border-radius:12px; margin-left:8px; vertical-align:middle;">Owner</span>`;
+        else if (isManager) roleBadge = `<span style="font-size:0.65rem; background:#3b82f6; color:white; padding:2px 6px; border-radius:12px; margin-left:8px; vertical-align:middle;">Manager</span>`;
+        else if (isMember) roleBadge = `<span style="font-size:0.65rem; background:#10b981; color:white; padding:2px 6px; border-radius:12px; margin-left:8px; vertical-align:middle;">Member</span>`;
+        else roleBadge = `<span style="font-size:0.65rem; background:var(--color-surface-hover); color:var(--color-text-muted); border:1px solid var(--color-border); padding:2px 6px; border-radius:12px; margin-left:8px; vertical-align:middle;">View Only</span>`;
 
         const key = p.projectKey || `${p.slug}--${(p.publicId||'').toString().substring(0,5)}`;
         return `
@@ -337,7 +346,7 @@ function renderGrid(projects) {
                         ${initials}
                     </div>
                     <div>
-                        <div style="font-weight:700;font-size:0.95rem;color:var(--color-text);line-height:1.2;">${escHtml(p.name)}</div>
+                        <div style="font-weight:700;font-size:0.95rem;color:var(--color-text);line-height:1.2;">${escHtml(p.name)}${roleBadge}</div>
                         <div style="font-size:0.7rem;color:var(--color-text-muted);">${date}</div>
                     </div>
                 </div>
@@ -372,10 +381,12 @@ function renderGrid(projects) {
                     <span class="tag tag-purple" style="font-size:0.65rem;">${total} tasks</span>
                     <span class="tag" style="font-size:0.65rem;background:var(--color-surface-2);color:var(--color-text-muted);">${p.myRole === 1 ? 'ADMIN' : p.myRole === 2 ? 'MANAGER' : 'MEMBER'}</span>
                 </div>
+                ${!isNone ? `
                 <button onclick="event.stopPropagation();openCreateTaskModal(${p.id})"
                    class="btn btn-secondary btn-sm" style="font-size:0.72rem;padding:4px 10px;">
                     <i class="bi bi-plus"></i> Task
                 </button>
+                ` : ''}
             </div>
         </div>`;
     }).join('');
@@ -395,6 +406,13 @@ function renderList(projects) {
         const date  = p.createdAt ? new Date(p.createdAt).toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'}) : '—';
         const isAdmin = p.myRole === 1;
         const isManager = p.myRole === 2;
+        const isMember  = p.myRole === 3;
+        const isNone    = p.myRole === null || p.myRole === undefined;
+
+        let roleText = 'View Only';
+        if (isAdmin) roleText = 'Owner';
+        else if (isManager) roleText = 'Manager';
+        else if (isMember) roleText = 'Member';
 
         const key = p.projectKey || `${p.slug}--${(p.publicId||'').toString().substring(0,5)}`;
         return `<tr onclick="window.location.href='/projects/${key}'" style="cursor:pointer;">
@@ -407,7 +425,7 @@ function renderList(projects) {
                     </div>
                 </div>
             </td>
-            <td><span style="font-size:0.8rem;">${total} tasks (${p.myRole === 1 ? 'ADMIN' : p.myRole === 2 ? 'MANAGER' : 'MEMBER'})</span></td>
+            <td><span style="font-size:0.8rem;">${total} tasks (${roleText})</span></td>
             <td style="min-width:120px;">
                 <div style="display:flex;align-items:center;gap:8px;">
                     <div class="progress-bar-wrap" style="flex:1;">
@@ -419,9 +437,11 @@ function renderList(projects) {
             <td style="font-size:0.8rem;color:var(--color-text-muted);">${date}</td>
             <td>
                 <div style="display:flex;gap:4px;">
+                    ${!isNone ? `
                     <button class="btn btn-ghost btn-sm btn-icon" title="Add Task" onclick="event.stopPropagation();openCreateTaskModal(${p.id})">
                         <i class="bi bi-plus-circle" style="color:var(--color-primary);"></i>
                     </button>
+                    ` : ''}
                     ${(isAdmin || isManager) ? `
                         <button class="btn btn-ghost btn-sm btn-icon" title="Project Settings" onclick="event.stopPropagation();window.location.href='/projects/${key}/settings'">
                             <i class="bi bi-gear" style="color:var(--color-primary);"></i>
@@ -507,7 +527,13 @@ async function deleteProject() {
 function populateTaskProjectDropdown() {
     const sel = document.getElementById('newTaskProject');
     if (!sel) return;
-    sel.innerHTML = allProjects.map(p => 
+    const editableProjects = allProjects.filter(p => {
+        return p.myRole === 1 || p.myRole === 2 || p.myRole === 3 || 
+               String(p.myRole).toUpperCase() === 'ADMIN' || 
+               String(p.myRole).toUpperCase() === 'MANAGER' || 
+               String(p.myRole).toUpperCase() === 'MEMBER';
+    });
+    sel.innerHTML = editableProjects.map(p => 
         `<option value="${p.id}">${escHtml(p.name||p.title)}</option>`
     ).join('');
 }
@@ -515,6 +541,11 @@ function populateTaskProjectDropdown() {
 window.openCreateTaskModal = function(projectId) {
     populateTaskProjectDropdown();
     if (projectId) document.getElementById('newTaskProject').value = projectId;
+    
+    // Set min date to today (Turkey Time UTC+3)
+    const localDate = new Date(new Date().getTime() + (3 * 60 * 60 * 1000));
+    document.getElementById('newTaskDue').min = localDate.toISOString().split('T')[0];
+    
     openModal('createTaskModal');
 };
 

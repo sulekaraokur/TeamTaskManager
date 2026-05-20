@@ -50,7 +50,7 @@ public class CommentService : ICommentService
             ActorUserId = userId,
             Type = "comment_added",
             Message = $"Comment added on: {taskExists.Title}",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime()
         });
         await _context.SaveChangesAsync();
 

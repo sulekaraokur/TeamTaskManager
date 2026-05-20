@@ -46,7 +46,7 @@ public class ProjectService : IProjectService
             Slug = slug,
             Name = name,
             Description = description,
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime()
         };
 
         var project = await _projectRepository.AddProjectAsync(newProject);
@@ -65,7 +65,7 @@ public class ProjectService : IProjectService
             ActorUserId = userId,
             Type = "project_created",
             Message = $"Project created: {project.Name}",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime()
         });
         await _context.SaveChangesAsync();
 
@@ -107,7 +107,7 @@ public class ProjectService : IProjectService
     private static string ShortStableSuffix(Guid publicId, int length)
     {
         // Use a base32-ish alphabet from GUID bytes (no confusing chars).
-        const string alphabet = "23456789abcdefghjkmnpqrstuvwxyz"; // 32 chars
+        const string alphabet = "23456789abcdefghjkmnpqrstuvwxyz0"; // 32 chars
         var bytes = publicId.ToByteArray();
         var sb = new StringBuilder();
         uint acc = 0;
@@ -184,3 +184,4 @@ public async Task DeleteProjectAsync(int id)
 
 
 //sırada merkeze(program.cs) yeni ekibi tanıtmalıyız.
+

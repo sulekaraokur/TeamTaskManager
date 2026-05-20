@@ -53,7 +53,7 @@ public class TaskService : ITaskService
 
      //Tarih gibi DTO'da olmayan,bizim belirlediğimiz otomatik alanları
      //elle ekleyebiliriz.
-        newTask.CreatedAt = DateTime.UtcNow;
+        newTask.CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime();
 
         var created = await _taskRepository.AddTaskAsync(newTask);//Aşçıya(repository) "Bunu fırına ver ve kaydet" de
 
@@ -64,7 +64,7 @@ public class TaskService : ITaskService
             ActorUserId = null,
             Type = "task_created",
             Message = $"Task created: {created.Title}",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime()
         });
         await _context.SaveChangesAsync();
 
@@ -110,7 +110,7 @@ public class TaskService : ITaskService
             ActorUserId = null,
             Type = "task_updated",
             Message = $"Task updated: {existingTask.Title}",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime()
         });
         await _context.SaveChangesAsync();
 
@@ -174,7 +174,7 @@ public class TaskService : ITaskService
             ActorUserId = null,
             Type = "task_assigned",
             Message = $"Task assigned: {existingTask.Title}",
-            CreatedAt = DateTime.UtcNow
+            CreatedAt = TeamTaskManager.API.Helpers.DateTimeHelper.GetTurkeyTime()
         });
         await _context.SaveChangesAsync();
 

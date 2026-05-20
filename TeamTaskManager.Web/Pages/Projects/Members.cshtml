@@ -88,7 +88,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 async function loadProjectRole() {
   const res = await fetch(`${window.API_BASE_URL}/api/Project/by-key/${projectKey}`, { headers: { 'Authorization': `Bearer ${token}` }});
-  if (!res.ok) { if (res.status===401) window.location.href='/'; return; }
+  if (!res.ok) { if (res.status === 401) { localStorage.removeItem('token'); window.location.href = '/'; } return; }
   const p = await res.json();
   myRole = p.myRole ?? 3;
 }
@@ -127,9 +127,14 @@ async function loadMembers() {
   renderMembers();
 }
 
-function canChangeRole(targetRole) {
-  if (myRole === 1) return true;
-  if (myRole === 2) return targetRole === 3; // managers can only manage members
+function getCurrentUserId() {
+  const payload = JSON.parse(atob(token.split('.')[1]));
+  return payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/nameidentifier"] || payload.sub;
+}
+
+function canChangeRole(targetUserId, targetRole) {
+  if (myRole === 1) return targetUserId != getCurrentUserId(); // Admin can manage everyone EXCEPT themselves here
+  if (myRole === 2) return targetRole === 3; // Managers can only manage members
   return false;
 }
 
@@ -142,20 +147,22 @@ function renderMembers() {
   tbody.innerHTML = members.map(m => {
     const email = m.user?.email || m.user?.username || ('User #' + m.userId);
     const role = m.role;
+    const canChange = canChangeRole(m.userId, role);
+    
     const roleOptions = [1,2,3].map(r => {
-      const disabled = !canChangeRole(role) || (myRole===2 && r!==3);
+      const disabled = !canChange || (myRole===2 && r!==3);
       return `<option value="${r}" ${r===role ? 'selected':''} ${disabled ? 'disabled':''}>${roleLabel(r)}</option>`;
     }).join('');
 
-    const actions = (myRole<=2 && canChangeRole(role)) ? `
+    const actions = canChange ? `
       <button class="btn btn-ghost btn-sm btn-icon" title="Remove" onclick="removeMember(${m.userId})">
         <i class="bi bi-x-circle" style="color:var(--color-danger);"></i>
       </button>` : '';
 
     return `<tr>
-      <td style="font-weight:600;">${escHtml(email)}</td>
+      <td style="font-weight:600;">${escHtml(email)} ${m.userId == getCurrentUserId() ? '<small style="color:var(--color-text-muted)">(You)</small>' : ''}</td>
       <td>
-        <select class="form-control form-select" style="max-width:180px;" onchange="changeRole(${m.userId}, this.value)">
+        <select class="form-control form-select" style="max-width:180px;" onchange="changeRole(${m.userId}, this.value)" ${!canChange ? 'disabled' : ''}>
           ${roleOptions}
         </select>
       </td>

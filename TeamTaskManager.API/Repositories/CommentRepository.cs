@@ -26,6 +26,7 @@ public class CommentRepository : ICommentRepository
     {
         //veritabanındaki tüm yorumlar arasından TaskItemId'si eşleşenleri bul
         return await _context.Comments
+                    .Include(c => c.User)
                     .Where(c => c.TaskItemId == taskId)
                     .OrderByDescending(c => c.CreatedAt)// En yeni yorum en üstte görünsün
                     .ToListAsync();

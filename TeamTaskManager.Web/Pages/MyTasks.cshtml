@@ -170,7 +170,7 @@ async function loadMyTasks() {
         const projRes = await fetch(`${window.API_BASE_URL}/api/Project`, {
             headers: { 'Authorization': `Bearer ${token}` }
         });
-        if (!projRes.ok) { if (projRes.status === 401) window.location.href = '/'; return; }
+        if (!projRes.ok) { if (projRes.status === 401) { localStorage.removeItem('token'); window.location.href = '/'; } return; }
         const projData = await projRes.json();
         const projects = Array.isArray(projData) ? projData : (projData.$values || []);
         

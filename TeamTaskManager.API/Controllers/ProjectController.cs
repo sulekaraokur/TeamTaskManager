@@ -70,7 +70,7 @@ public class ProjectController : ControllerBase
 
     private static string ShortId(Guid publicId, int length = 8)
     {
-        const string alphabet = "23456789abcdefghjkmnpqrstuvwxyz"; // 32 chars
+        const string alphabet = "23456789abcdefghjkmnpqrstuvwxyz0"; // 32 chars
         var bytes = publicId.ToByteArray();
         var sb = new StringBuilder();
         uint acc = 0;
@@ -109,8 +109,8 @@ public class ProjectController : ControllerBase
         var userId = GetCurrentUserId();
         if (userId == 0) return Unauthorized();
 
-        // Return only projects user is a member of
-        var projects = await _projectService.GetAllAsync(userId);
+        // Return all projects in the system for discovery
+        var projects = await _projectService.GetAllAsync(null);
         
         var response = new List<ProjectResponse>();
         if (projects == null) return Ok(response);
@@ -131,7 +131,7 @@ public class ProjectController : ControllerBase
                 Name = p.Name ?? "Untitled Project",
                 Description = p.Description ?? string.Empty,
                 CreatedAt = p.CreatedAt,
-                MyRole = role ?? ProjectRole.MEMBER,
+                MyRole = role,
                 TaskCount = tasks.Count,
                 CompletedTaskCount = tasks.Count(t => t.Status == "done"),
                 Tasks = tasks.Select(t => new TaskItemDto
@@ -161,9 +161,7 @@ public class ProjectController : ControllerBase
         var (project, canonical) = await ResolveProjectByKeyAsync(projectKey);
         if (project == null || canonical == null) return NotFound();
 
-        if (!await _permissionService.HasProjectPermissionAsync(userId, project.Id, ProjectRole.MEMBER))
-            return Forbid();
-
+        // Allow any user to view the project details (read-only access)
         var role = await _permissionService.GetUserRoleAsync(userId, project.Id);
         var tasks = project.Tasks ?? new List<TaskItem>();
 
@@ -176,7 +174,7 @@ public class ProjectController : ControllerBase
             Name = project.Name ?? "Untitled Project",
             Description = project.Description ?? string.Empty,
             CreatedAt = project.CreatedAt,
-            MyRole = role ?? ProjectRole.MEMBER,
+            MyRole = role,
             TaskCount = tasks.Count,
             CompletedTaskCount = tasks.Count(t => t.Status == "done"),
             Tasks = tasks.Select(t => new TaskItemDto
@@ -210,9 +208,7 @@ public class ProjectController : ControllerBase
     public async Task<IActionResult> GetMembers(int id)
     {
         var userId = GetCurrentUserId();
-        // Any member can see the member list
-        if (!await _permissionService.HasProjectPermissionAsync(userId, id, ProjectRole.MEMBER))
-            return Forbid();
+        // Any user can see the member list now
 
         var members = await _projectService.GetMembersAsync(id);
         return Ok(members);
@@ -227,9 +223,6 @@ public class ProjectController : ControllerBase
         var (project, _) = await ResolveProjectByKeyAsync(projectKey);
         if (project == null) return NotFound();
 
-        if (!await _permissionService.HasProjectPermissionAsync(userId, project.Id, ProjectRole.MEMBER))
-            return Forbid();
-
         var members = await _projectService.GetMembersAsync(project.Id);
         return Ok(members);
     }
@@ -242,9 +235,6 @@ public class ProjectController : ControllerBase
 
         var (project, _) = await ResolveProjectByKeyAsync(projectKey);
         if (project == null) return NotFound();
-
-        if (!await _permissionService.HasProjectPermissionAsync(userId, project.Id, ProjectRole.MEMBER))
-            return Forbid();
 
         take = Math.Clamp(take, 1, 100);
 
@@ -308,6 +298,13 @@ public class ProjectController : ControllerBase
         // Only ADMIN can change roles generally
         if (myRole == ProjectRole.ADMIN)
         {
+            // Prevent only admin from downgrading themselves without transferring
+            if (targetUserId == currentUserId && request.NewRole != ProjectRole.ADMIN)
+            {
+                if (await _permissionService.IsOnlyAdminAsync(currentUserId, id))
+                    return BadRequest("Assign another admin before changing your role.");
+            }
+
             // Transfer ADMIN if needed
             if (request.NewRole == ProjectRole.ADMIN)
             {
